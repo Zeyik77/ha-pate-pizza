@@ -58,6 +58,21 @@ PRESETS: dict[str, dict[str, Any]] = {
 }
 DEFAULT_PRESET = "directe_24h_froid"
 
+# Levure et durées reprises quand on change de méthode : 1 % de levure convient à une biga, pas à une pâte directe.
+_BY_METHOD = [
+    "pref_pct", "pref_hydration", "yeast_pct", "yeast_auto", "pref_h", "pref_cold_h", "point_h", "bulk_h",
+    "ball_rest_h", "ball_cold_h", "proof_h", "guide",
+]
+METHOD_DEFAULTS: dict[str, dict[str, Any]] = {
+    BIGA: {key: PRESETS["mode_pizzaiolo"][key] for key in _BY_METHOD},
+    DIRECT: {key: PRESETS["directe_24h_froid"][key] for key in _BY_METHOD},
+    POOLISH: {
+        **{key: _COMMON[key] for key in _BY_METHOD if key in _COMMON}, "pref_pct": 30, "pref_hydration": 100,
+        "yeast_pct": 0.3, "pref_h": 15, "point_h": 0, "proof_h": 5,
+    },
+}
+CUSTOM_NAMES = {BIGA: "Biga personnalisée", POOLISH: "Poolish personnalisé", DIRECT: "Direct personnalisé"}
+
 # Levure fraîche (% de la farine) selon la température ambiante, pour 6 à 8 h.
 YEAST_BY_TEMP = [(15, 0.394), (20, 0.293), (25, 0.234)]
 FRIDGE_TEMP = 4

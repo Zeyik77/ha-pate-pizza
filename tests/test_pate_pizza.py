@@ -238,3 +238,19 @@ async def test_renamed_from_1_2(hass, hass_storage):
     e.add_to_hass(hass)
     assert await hass.config_entries.async_setup(e.entry_id)
     assert e.runtime_data.recipe["name"] == e.runtime_data.batch["recipe"]["name"] == "Biga 35% 48h"
+
+
+async def test_change_method(hass, entry):
+    m = entry.runtime_data
+    await call(hass, "set_recipe", hydration=68, balls=4)
+    for method, yeast, name in (("biga", 1.06, "Biga personnalisée"), ("poolish", 0.3, "Poolish personnalisé"),
+                                ("directe", 0.25, "Direct personnalisé")):
+        await call(hass, "set_recipe", method=method)
+        assert (m.recipe["yeast_pct"], m.recipe["name"]) == (yeast, name)
+        assert (m.recipe["hydration"], m.recipe["balls"]) == (68, 4)
+        assert m.plan[-1]["at"] - m.plan[0]["at"] == timedelta(hours=dough.total_hours(m.recipe))
+        await call(hass, "set_recipe", salt=2.6)
+        assert m.recipe["name"] == name
+        await call(hass, "set_recipe", salt=2.5)
+    await call(hass, "set_recipe", method="biga", yeast_pct=0.5)
+    assert m.recipe["yeast_pct"] == 0.5

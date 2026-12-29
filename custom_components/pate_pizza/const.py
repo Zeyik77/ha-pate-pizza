@@ -3,7 +3,7 @@
 from homeassistant.const import Platform
 
 DOMAIN = "pate_pizza"
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 PLATFORMS = [Platform.BUTTON, Platform.CALENDAR, Platform.DATETIME, Platform.SENSOR]
 
 CARD_FILE = "pate-pizza-card.js"

@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 1.2.2
+
+- Le choix de la méthode (biga, poolish, direct) est de nouveau visible pour toutes les recettes.
+- Changer de méthode reprend une levure et des durées adaptées ; hydratation, sel, huile et pâtons sont conservés.
+
 ## 1.2.1
 
 - « Mode pizzaiolo activé (biga) » devient « Biga 35% 48h ».

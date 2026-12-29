@@ -206,7 +206,11 @@ class PizzaManager:
             recipe = dict(source)
             if preset in dough.PRESETS:
                 recipe.update({key: self.recipe[key] for key in PORTIONS})
-        renamed = "name" in changes or all(recipe[k] == v or k in PORTIONS for k, v in changes.items())
+        method = changes.get("method", recipe["method"])
+        if method != recipe["method"]:
+            recipe.update(dough.METHOD_DEFAULTS[method], method=method, name=dough.CUSTOM_NAMES[method])
+        renamed = "name" in changes or recipe["name"] in dough.CUSTOM_NAMES.values()
+        renamed = renamed or all(recipe[k] == v or k in PORTIONS for k, v in changes.items())
         recipe.update(changes)
         if "yeast_pct" in changes:
             recipe["yeast_auto"] = False

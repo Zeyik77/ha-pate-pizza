@@ -1,5 +1,5 @@
 /* Carte Pâte à pizza, servie par l'intégration pate_pizza. */
-const VERSION = "1.2.1";
+const VERSION = "1.2.2";
 const DOMAIN = "pate_pizza";
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v, d = 1) => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: d });
@@ -344,7 +344,7 @@ class PatePizzaCard extends HTMLElement {
     return `<select id="preset" aria-label="Recette de départ">${hit ? "" : `<option value="" selected>${esc(a.recipe.name)}</option>`}${mine.length ? `<optgroup label="Mes recettes">${mine.map(opt).join("")}</optgroup>` : ""}<optgroup label="Points de départ">${a.presets.filter((p) => !p.custom).map(opt).join("")}</optgroup></select>
       <div>${this._stepper("balls", ["Pâtons", "", 1], a)}${this._stepper("ball_weight", ["Poids d'un pâton", "g", 10], a)}</div>
       ${this._ingredients(a)}${total}${warm}${range}
-      <div><details data-open="set"${this._open.set ? " open" : ""}><summary>Réglages de la pâte</summary>${direct ? "" : this._seg("method", METHODS, "Méthode")}${this._seg("yeast", YEASTS, "Levure")}${rows(SETTINGS)}${this._recipe().yeast_auto ? `<p class="note">Levure ajustée toute seule à la température de la cuisine (${num(a.room_temp)} °C). La modifier fige la dose.</p>` : ""}</details>
+      <div><details data-open="set"${this._open.set ? " open" : ""}><summary>Réglages de la pâte</summary>${this._seg("method", METHODS, "Méthode")}${this._seg("yeast", YEASTS, "Levure")}${rows(SETTINGS)}${this._recipe().yeast_auto ? `<p class="note">Levure ajustée toute seule à la température de la cuisine (${num(a.room_temp)} °C). La modifier fige la dose.</p>` : ""}</details>
       <details data-open="save"${this._open.save ? " open" : ""}><summary>Enregistrer cette recette</summary><div class="row"><input class="txt" data-draft="name" maxlength="60" placeholder="Nom de la recette" aria-label="Nom de la recette"><button class="ghost" data-do="save">Enregistrer</button></div>
       ${hit?.custom ? `<button class="link" data-do="delete_recipe" data-arg="${esc(hit.key)}">${this._confirm === `delete_recipe${hit.key}` ? "Confirmer la suppression" : `Supprimer « ${esc(hit.name)} »`}</button>` : ""}</details></div>
       ${this._cta(state, a)}`;
