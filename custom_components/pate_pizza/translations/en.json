@@ -15,6 +15,7 @@
         "data_description": {
           "notify": "A reminder is sent at each step, with a Done button.",
           "room_sensor": "Used to compute the water temperature. Optional.",
+          "target_temp": "Temperature at which to stop kneading.",
           "friction": "Degrees gained in the mixer. Adjust after measuring one batch."
         }
       }
@@ -38,6 +39,7 @@
         "data_description": {
           "notify": "A reminder is sent at each step, with a Done button.",
           "room_sensor": "Used to compute the water temperature. Optional.",
+          "target_temp": "Temperature at which to stop kneading.",
           "friction": "Degrees gained in the mixer. Adjust after measuring one batch."
         }
       }
@@ -53,6 +55,7 @@
           "petrissage": "Knead",
           "frigo": "Refrigerate",
           "boulage": "Ball the dough",
+          "sortie": "Take the balls out of the fridge",
           "prechauffage": "Preheat the oven",
           "cuisson": "Bake",
           "a_noter": "Rate the batch"
@@ -157,13 +160,21 @@
           "name": "Preferment time",
           "description": "Preferment time."
         },
+        "point_h": {
+          "name": "Room temperature bulk",
+          "description": "Room temperature bulk."
+        },
         "bulk_h": {
           "name": "Cold bulk",
           "description": "Cold bulk."
         },
+        "ball_cold_h": {
+          "name": "Cold balls",
+          "description": "Cold balls."
+        },
         "proof_h": {
-          "name": "Ball proofing",
-          "description": "Ball proofing."
+          "name": "Room temperature balls",
+          "description": "Room temperature balls."
         },
         "preheat_min": {
           "name": "Preheating",

@@ -30,12 +30,14 @@ compact: false   # true : en-tête et bouton seulement
 ## Calculs
 
 - La levure est saisie en équivalent levure fraîche : en % de la farine du préferment, ou de toute la farine en méthode directe. La levure sèche est obtenue en divisant (par 2 par défaut, réglable).
+- Recettes fournies : les deux pâtes directes de l'e-book d'Aymeric Provence (24 h au froid ; 6 à 8 h à température ambiante). Pour la seconde, la levure suit la température de la cuisine, de 15 à 25 °C.
+- Eau d'une pâte directe : 60 − (température de la farine + de l'air + échauffement du pétrin).
 - Eau de la biga : 55 − température ambiante − température de la farine (règle de Giorilli). La farine est supposée à température ambiante.
-- Eau du pétrissage : bilan thermique pour finir à la température visée, en tenant compte de l'échauffement du pétrin. Après une fournée, mesurer la pâte : si elle finit 2 °C trop chaude, ajouter 2 à « Échauffement au pétrissage ».
+- Eau du pétrissage avec biga ou poolish : bilan thermique pour finir à la température visée, en tenant compte de l'échauffement du pétrin. Après une fournée, mesurer la pâte : si elle finit 2 °C trop chaude, ajouter 2 à « Échauffement au pétrissage ».
 
 ## Automatisations
 
-L'événement `pate_pizza_step` part à chaque étape (`step` : `preferment`, `petrissage`, `frigo`, `boulage`, `prechauffage`, `cuisson`).
+L'événement `pate_pizza_step` part à chaque étape (`step` : `preferment`, `petrissage`, `frigo`, `boulage`, `sortie`, `prechauffage`, `cuisson`).
 
 ```yaml
 alias: Pizza - annonce des étapes

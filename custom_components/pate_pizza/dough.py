@@ -23,36 +23,35 @@ LIMITS: dict[str, tuple[float, float]] = {
     "bassinage": (0, 30),
     "pref_h": (1, 72),
     "bulk_h": (0, 96),
+    "point_h": (0, 12),
+    "ball_cold_h": (0, 96),
     "proof_h": (1, 24),
     "preheat_min": (0, 120),
 }
 
-_COMMON = {"balls": 3, "ball_weight": 250, "yeast": DRY, "preheat_min": 45, "proof_h": 5}
+# Champs ajoutés après la 1.0 : valeurs neutres pour les recettes déjà enregistrées.
+NEUTRAL: dict[str, Any] = {"point_h": 0, "ball_cold_h": 0, "yeast_auto": False}
 
+_COMMON = {
+    **NEUTRAL, "balls": 3, "ball_weight": 250, "yeast": DRY, "method": DIRECT, "hydration": 65, "salt": 2.5,
+    "pref_pct": 50, "pref_hydration": 50, "pref_h": 18, "bassinage": 0, "bulk_h": 0, "point_h": 2, "preheat_min": 45,
+}
+
+# Proportions et durées des deux fiches de l'e-book d'Aymeric Provence.
 PRESETS: dict[str, dict[str, Any]] = {
-    "biga_contemporaine": {
-        **_COMMON, "name": "Napolitaine contemporaine 75 % biga", "method": BIGA,
-        "hydration": 70, "salt": 2.7, "oil": 1, "pref_pct": 75, "pref_hydration": 50,
-        "yeast_pct": 1.0, "bassinage": 10, "pref_h": 20, "bulk_h": 21,
+    "directe_24h_froid": {
+        **_COMMON, "name": "Directe 24 h au froid", "oil": 2.5, "yeast_pct": 0.25, "ball_cold_h": 24, "proof_h": 2,
     },
-    "biga_classique": {
-        **_COMMON, "name": "Biga 50 %, nuit au frigo", "method": BIGA,
-        "hydration": 70, "salt": 2.7, "oil": 0, "pref_pct": 50, "pref_hydration": 45,
-        "yeast_pct": 1.0, "bassinage": 10, "pref_h": 20, "bulk_h": 21,
-    },
-    "poolish": {
-        **_COMMON, "name": "Poolish de la veille", "method": POOLISH,
-        "hydration": 68, "salt": 2.7, "oil": 0, "pref_pct": 30, "pref_hydration": 100,
-        "yeast_pct": 0.3, "bassinage": 5, "pref_h": 15, "bulk_h": 0,
-    },
-    "directe_24h": {
-        **_COMMON, "name": "Directe 24 h au froid", "method": DIRECT,
-        "hydration": 68, "salt": 2.7, "oil": 0, "pref_pct": 50, "pref_hydration": 50,
-        "yeast_pct": 0.3, "bassinage": 5, "pref_h": 18, "bulk_h": 24,
+    "directe_ambiante": {
+        **_COMMON, "name": "Directe 6 à 8 h, température ambiante", "oil": 2.4, "yeast_pct": 0.29, "yeast_auto": True,
+        "proof_h": 5,
     },
 }
-DEFAULT_PRESET = "biga_contemporaine"
-RECIPE_FIELDS = ["name", "method", "yeast", *LIMITS]
+DEFAULT_PRESET = "directe_24h_froid"
+
+# Levure fraîche (% de la farine) selon la température ambiante, pour 6 à 8 h.
+YEAST_BY_TEMP = [(15, 0.394), (20, 0.293), (25, 0.234)]
+BASE_TEMP = 60  # eau = 60 - farine - air - échauffement du pétrin
 
 # Chaleur massique de la farine rapportée à celle de l'eau.
 CP_FLOUR = 0.42
@@ -71,6 +70,18 @@ def check(recipe: dict[str, Any]) -> None:
             raise DoughError(f"{key} doit être compris entre {low} et {high}")
     if recipe["method"] != DIRECT and recipe["pref_pct"] * recipe["pref_hydration"] / 100 > recipe["hydration"]:
         raise DoughError("Le préferment contient déjà plus d'eau que l'hydratation totale demandée")
+
+
+def auto_yeast(room: float) -> float:
+    """Dose interpolée entre les températures connues, bornée aux extrêmes."""
+    low = YEAST_BY_TEMP[0]
+    if room <= low[0]:
+        return low[1]
+    for high in YEAST_BY_TEMP[1:]:
+        if room <= high[0]:
+            return round(low[1] + (high[1] - low[1]) * (room - low[0]) / (high[0] - low[0]), 3)
+        low = high
+    return low[1]
 
 
 def quantities(recipe: dict[str, Any], dry_divisor: float) -> dict[str, float]:
@@ -109,6 +120,9 @@ def water_temps(
         pref = 55 - 2 * room  # règle de Giorilli
     elif recipe["method"] == POOLISH:
         pref = room
+    if recipe["method"] == DIRECT:
+        knead = BASE_TEMP - 2 * room - friction
+        return {"pref": None, "knead": round(min(40.0, max(2.0, knead))), "too_warm": knead < 2}
     # Bilan thermique : tout ce qui n'est pas l'eau ajoutée est à température ambiante.
     others = qty["flour"] * CP_FLOUR + qty["pref_water"]
     knead = None
@@ -139,7 +153,8 @@ def build_plan(
 ) -> list[dict[str, Any]]:
     """Étapes calculées à rebours depuis l'heure de cuisson."""
     yeast_name = "Levure sèche" if recipe["yeast"] == DRY else "Levure fraîche"
-    shape_at = bake_at - timedelta(hours=recipe["proof_h"])
+    out_at = bake_at - timedelta(hours=recipe["proof_h"])
+    shape_at = out_at - timedelta(hours=recipe["ball_cold_h"])
     steps: list[dict[str, Any]] = []
 
     def add(key: str, name: str, at: datetime, text: str, items: list[tuple[str, float]] | None = None) -> None:
@@ -148,12 +163,8 @@ def build_plan(
             "items": [{"name": n, "qty": _g(q)} for n, q in items or [] if q > 0],
         })
 
-    if recipe["bulk_h"] > 0:
-        cold_at = shape_at - timedelta(hours=recipe["bulk_h"])
-        knead_at = cold_at - timedelta(minutes=45)
-    else:
-        cold_at = None
-        knead_at = shape_at - timedelta(hours=1)
+    cold_at = shape_at - timedelta(hours=recipe["bulk_h"]) if recipe["bulk_h"] > 0 else None
+    knead_at = (cold_at or shape_at) - timedelta(hours=_knead_to_next(recipe))
 
     direct = recipe["method"] == DIRECT
     if not direct:
@@ -172,29 +183,45 @@ def build_plan(
         )
 
     first_water = qty["final_water"] - qty["held_water"]
-    knead_items = []
-    if not direct:
-        knead_items.append(("Biga" if recipe["method"] == BIGA else "Poolish",
-                            qty["pref_flour"] + qty["pref_water"] + qty["yeast"]))
-    knead_items += [("Farine", qty["final_flour"]), ("Eau", first_water), ("Eau de bassinage", qty["held_water"])]
+    waters = [("Eau", first_water), ("Eau de bassinage", qty["held_water"])]
     if direct:
-        knead_items.append((yeast_name, qty["yeast"]))
-    knead_items += [("Sel", qty["salt"]), ("Huile", qty["oil"])]
-    held = " Quand la pâte se tient, passer en vitesse 2 et verser l'eau de bassinage en filet." if (
-        qty["held_water"] > 0) else " Puis vitesse 2 jusqu'à une pâte lisse."
-    water = f"Eau à {temps['knead']} °C. " if temps["knead"] is not None else ""
-    add(
-        "petrissage", "Pétrir", knead_at,
-        f"{water}Vitesse 1 pour amalgamer, sel ensuite.{held}"
-        f"{' Huile à la fin.' if qty['oil'] > 0 else ''} Arrêter vers {target:g} °C à cœur, pâte lisse et décollée.",
-        knead_items,
-    )
+        knead_items = [("Farine", qty["final_flour"]), ("Sel", qty["salt"]), *waters, (yeast_name, qty["yeast"])]
+    else:
+        pref_mass = qty["pref_flour"] + qty["pref_water"] + qty["yeast"]
+        knead_items = [("Biga" if recipe["method"] == BIGA else "Poolish", pref_mass),
+                       ("Farine", qty["final_flour"]), *waters, ("Sel", qty["salt"])]
+    knead_items.append(("Huile d'olive" if direct else "Huile", qty["oil"]))
+
+    parts = [f"Eau à {temps['knead']} °C."] if temps["knead"] is not None else []
+    oil = qty["oil"] > 0
+    if direct:
+        parts.append("Vitesse 1, environ 3 min : farine et sel, puis l'eau avec la levure"
+                     + (", l'huile en dernier." if oil else "."))
+        parts.append("Vitesse 2, 10 à 15 min.")
+    else:
+        parts.append("Vitesse 1 pour amalgamer, sel ensuite, puis vitesse 2.")
+    if qty["held_water"] > 0:
+        parts.append("Quand la pâte se tient, verser l'eau de bassinage en filet.")
+    if oil and not direct:
+        parts.append("Huile à la fin.")
+    parts.append(f"Arrêter dès {target:g} °C à cœur.")
+    if recipe["point_h"] > 0:
+        parts.append(f"Reposer 10 min couvert, tendre la pâte en boule, puis la laisser couverte "
+                     f"{_hours(recipe['point_h'])} entre 19 et 24 °C.")
+    add("petrissage", "Pétrir", knead_at, " ".join(parts), knead_items)
     if cold_at:
         add("frigo", "Mettre la masse au frigo", cold_at,
             f"Bac légèrement huilé et fermé, {_hours(recipe['bulk_h'])} à 4 °C.")
-    add("boulage", "Bouler", shape_at,
-        f"{'Sortir la pâte du frigo et diviser' if cold_at else 'Diviser'} en {recipe['balls']:g} pâtons de "
-        f"{recipe['ball_weight']:g} g. Bien serrer, puis apprêt couvert {_hours(recipe['proof_h'])}.")
+    cut = (f"{'Sortir la pâte du frigo et diviser' if cold_at else 'Diviser'} en {recipe['balls']:g} pâtons de "
+           f"{recipe['ball_weight']:g} g. ")
+    if recipe["ball_cold_h"] > 0:
+        add("boulage", "Bouler et mettre au frigo", shape_at,
+            f"{cut}Bouler sans dégazer, puis {_hours(recipe['ball_cold_h'])} couvert entre 4 et 6 °C.")
+        add("sortie", "Sortir les pâtons du frigo", out_at,
+            f"Laisser revenir à température ambiante, couvert, {_hours(recipe['proof_h'])} environ.")
+    else:
+        add("boulage", "Bouler", shape_at,
+            f"{cut}Bien serrer, puis apprêt couvert {_hours(recipe['proof_h'])} à température ambiante.")
     if recipe["preheat_min"] > 0:
         add("prechauffage", "Allumer le four", bake_at - timedelta(minutes=recipe["preheat_min"]),
             "Préchauffer la pierre et sortir les garnitures.")
@@ -203,7 +230,14 @@ def build_plan(
     return steps
 
 
+def _knead_to_next(recipe: dict[str, Any]) -> float:
+    """Du début du pétrissage à la mise au froid ou au boulage."""
+    if recipe["point_h"] > 0:
+        return 0.5 + recipe["point_h"]
+    return 0.75 if recipe["bulk_h"] > 0 else 1
+
+
 def total_hours(recipe: dict[str, Any]) -> float:
     """Durée entre la première étape et la cuisson."""
-    hours = recipe["proof_h"] + (recipe["bulk_h"] + 0.75 if recipe["bulk_h"] > 0 else 1)
+    hours = _knead_to_next(recipe) + recipe["bulk_h"] + recipe["ball_cold_h"] + recipe["proof_h"]
     return hours + (0 if recipe["method"] == DIRECT else recipe["pref_h"])

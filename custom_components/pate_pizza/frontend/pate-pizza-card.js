@@ -1,5 +1,5 @@
 /* Carte Pâte à pizza, servie par l'intégration pate_pizza. */
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const DOMAIN = "pate_pizza";
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v, d = 1) => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: d });
@@ -16,12 +16,14 @@ const SETTINGS = {
   bassinage: ["Eau gardée pour le bassinage", "%", 1, true],
   salt: ["Sel", "%", 0.1, true],
   oil: ["Huile", "%", 0.5, true],
-  yeast_pct: ["Levure, équivalent fraîche", "%", 0.1, true],
+  yeast_pct: ["Levure, équivalent fraîche", "%", 0.05, true],
 };
 const TIMES = {
   pref_h: ["Préferment", "h", 1, false],
-  bulk_h: ["Masse au frigo", "h", 1, true],
-  proof_h: ["Apprêt des pâtons", "h", 0.5, true],
+  point_h: ["Pointage en masse, à température ambiante", "h", 0.5, true],
+  bulk_h: ["Masse au frigo", "h", 1, false],
+  ball_cold_h: ["Pâtons au frigo", "h", 1, true],
+  proof_h: ["Pâtons à température ambiante", "h", 0.5, true],
   preheat_min: ["Préchauffage du four", "min", 5, true],
 };
 
@@ -70,7 +72,7 @@ function scene(stage, balls) {
         <g class="jig" style="transform-origin:68px 88px">${ball(68, 84, 27)}</g>
         <g class="hook"><path d="M68 44v10q12 4 0 9t0 9t0 9" stroke="var(--steel-hi)" stroke-width="5" fill="none" stroke-linecap="round"/></g>
         <path d="M34 82h68q-3 30-20 30h-28q-17 0-20-30z" fill="var(--bowl)" opacity=".93"/>`;
-    case "frigo":
+    case "frigo": case "sortie":
       return `<rect x="42" y="8" width="76" height="110" rx="9" fill="var(--steel)"/><rect x="50" y="16" width="60" height="94" rx="5" fill="var(--cold)"/>
         <path d="M50 50h60M50 90h60" stroke="var(--steel-hi)" stroke-width="3"/>${ball(80, 76, 19)}<rect x="58" y="78" width="44" height="12" rx="3" fill="var(--bowl)" opacity=".85"/>
         ${[[60, 24], [84, 20], [100, 30]].map(([x, y], i) => `<circle class="snow" style="animation-delay:${i * -1.1}s" cx="${x}" cy="${y}" r="2" fill="#fff"/>`).join("")}`;
@@ -330,6 +332,7 @@ class PatePizzaCard extends HTMLElement {
     const q = a.quantities;
     const total = `<p class="note">Total : farine ${grams(q.flour)}, eau ${grams(q.water)}. Calculé pour une cuisine à ${num(a.room_temp)} °C.</p>`;
     const warm = a.water_temps.too_warm ? '<p class="warn">Même avec de l\'eau glacée, la pâte finira trop chaude : passe farine et préferment 30 min au frigo avant de pétrir.</p>' : "";
+    const range = !active && a.recipe.point_h > 0 && (a.room_temp < 19 || a.room_temp > 24) ? `<p class="warn">Ta cuisine est à ${num(a.room_temp)} °C : cette recette demande 19 à 24 °C pour la levée. Trouve un endroit plus ${a.room_temp < 19 ? "chaud" : "frais"}.</p>` : "";
     if (active) return this._ingredients(a) + total + warm;
     const direct = this._recipe().method === "directe";
     const rows = (set) => Object.entries(set).filter(([, d]) => !direct || d[3]).map(([k, d]) => this._stepper(k, d, a)).join("");
@@ -338,8 +341,8 @@ class PatePizzaCard extends HTMLElement {
     const mine = a.presets.filter((p) => p.custom);
     return `<select id="preset" aria-label="Recette de départ">${hit ? "" : `<option value="" selected>${esc(a.recipe.name)}</option>`}${mine.length ? `<optgroup label="Mes recettes">${mine.map(opt).join("")}</optgroup>` : ""}<optgroup label="Points de départ">${a.presets.filter((p) => !p.custom).map(opt).join("")}</optgroup></select>
       <div>${this._stepper("balls", ["Pâtons", "", 1], a)}${this._stepper("ball_weight", ["Poids d'un pâton", "g", 10], a)}</div>
-      ${this._ingredients(a)}${total}${warm}
-      <div><details data-open="set"${this._open.set ? " open" : ""}><summary>Réglages de la pâte</summary>${this._seg("method", METHODS, "Méthode")}${this._seg("yeast", YEASTS, "Levure")}${rows(SETTINGS)}</details>
+      ${this._ingredients(a)}${total}${warm}${range}
+      <div><details data-open="set"${this._open.set ? " open" : ""}><summary>Réglages de la pâte</summary>${direct ? "" : this._seg("method", METHODS, "Méthode")}${this._seg("yeast", YEASTS, "Levure")}${rows(SETTINGS)}${this._recipe().yeast_auto ? `<p class="note">Levure ajustée toute seule à la température de la cuisine (${num(a.room_temp)} °C). La modifier fige la dose.</p>` : ""}</details>
       <details data-open="save"${this._open.save ? " open" : ""}><summary>Enregistrer cette recette</summary><div class="row"><input class="txt" data-draft="name" maxlength="60" placeholder="Nom de la recette" aria-label="Nom de la recette"><button class="ghost" data-do="save">Enregistrer</button></div>
       ${hit?.custom ? `<button class="link" data-do="delete_recipe" data-arg="${esc(hit.key)}">${this._confirm === `delete_recipe${hit.key}` ? "Confirmer la suppression" : `Supprimer « ${esc(hit.name)} »`}</button>` : ""}</details></div>
       ${this._cta(state, a)}`;
@@ -356,7 +359,7 @@ class PatePizzaCard extends HTMLElement {
       ${night.length ? `<p class="warn">🌙 ${night.length > 1 ? "Des étapes tombent" : `« ${esc(night[0].name)} » tombe`} entre 23 h et 7 h.${active ? "" : " Joue sur les durées ci-dessous."}</p>` : ""}
       ${active ? "" : '<button class="ghost" data-do="set_bake_time">Premier dîner possible (19 h 30)</button>'}
       <ol>${a.plan.map((s) => { const w = when(s.at); return `<li class="${s.done_at ? "done" : s === next ? "now" : ""}"><time datetime="${s.at}"><b>${w.time}</b><small>${w.label}</small></time><span class="dot"></span><div><b>${esc(s.name)}</b>${isNight(s.at) && !s.done_at ? " 🌙" : ""}${s.done_at ? `<p>Fait à ${when(s.done_at).time}</p>` : active && s !== next ? "" : `<p>${esc(s.text)}</p>`}</div></li>`; }).join("")}</ol>
-      ${active ? "" : `<details data-open="times"${this._open.times ?? night.length ? " open" : ""}><summary>Durées</summary>${Object.entries(TIMES).filter(([, x]) => !direct || x[3]).map(([k, x]) => this._stepper(k, x, a)).join("")}</details>`}
+      ${active ? "" : `<details data-open="times"${this._open.times ?? night.length ? " open" : ""}><summary>Durées</summary>${Object.entries(TIMES).filter(([k, x]) => !direct || x[3] || this._recipe()[k] > 0).map(([k, x]) => this._stepper(k, x, a)).join("")}</details>`}
       ${active && !next ? this._rate() : this._cta(state, a, next)}
       ${active ? `<div class="row">${a.plan.some((s) => s.done_at) ? '<button class="ghost" data-do="step_undo">Annuler la dernière étape</button>' : ""}<button class="ghost" data-do="cancel">${this._confirm === "cancel" ? "Confirmer l'abandon" : "Abandonner"}</button></div>` : ""}`;
   }
@@ -373,7 +376,7 @@ class PatePizzaCard extends HTMLElement {
     if (!a.journal.length) return `${rate}<p class="note">Tes fournées notées apparaîtront ici, avec leur recette complète pour comparer et recommencer.</p>`;
     return rate + a.journal.map((j) => {
       const r = j.recipe;
-      const parts = [METHODS[r.method] + (r.method === "directe" ? "" : ` ${num(r.pref_pct)} % (à ${num(r.pref_hydration)} %)`), `hydratation ${num(r.hydration)} %`, `sel ${num(r.salt)} %`, r.oil ? `huile ${num(r.oil)} %` : "", r.bulk_h ? `frigo ${num(r.bulk_h)} h` : "sans frigo", `apprêt ${num(r.proof_h)} h`].filter(Boolean);
+      const parts = [METHODS[r.method] + (r.method === "directe" ? "" : ` ${num(r.pref_pct)} % (à ${num(r.pref_hydration)} %)`), `hydratation ${num(r.hydration)} %`, `sel ${num(r.salt)} %`, r.oil ? `huile ${num(r.oil)} %` : "", r.point_h ? `pointage ${num(r.point_h)} h` : "", r.bulk_h ? `masse au frigo ${num(r.bulk_h)} h` : "", r.ball_cold_h ? `pâtons au frigo ${num(r.ball_cold_h)} h` : "", `apprêt ${num(r.proof_h)} h`].filter(Boolean);
       return `<div class="log"><header><span>${new Date(j.date).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</span><span class="sc" role="img" aria-label="${j.rating} sur 5">${"★".repeat(j.rating)}${"☆".repeat(5 - j.rating)}</span></header>
         ${j.notes ? `<p>${esc(j.notes)}</p>` : ""}<p class="note">${esc(r.name)} : ${parts.join(", ")}</p>
         ${active ? "" : `<button class="link" data-do="reuse" data-arg="${esc(j.id)}">Refaire celle-ci</button>`}<button class="link" data-do="delete_journal" data-arg="${esc(j.id)}">${this._confirm === `delete_journal${j.id}` ? "Confirmer" : "Supprimer"}</button></div>`;

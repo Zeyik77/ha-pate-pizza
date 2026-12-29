@@ -3,7 +3,7 @@
 from homeassistant.const import Platform
 
 DOMAIN = "pate_pizza"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 PLATFORMS = [Platform.BUTTON, Platform.CALENDAR, Platform.DATETIME, Platform.SENSOR]
 
 CARD_FILE = "pate-pizza-card.js"
@@ -20,7 +20,7 @@ DEFAULTS = {
     CONF_NOTIFY: [],
     CONF_ROOM_TEMP: 20.0,
     CONF_TARGET_TEMP: 24.0,
-    CONF_FRICTION: 6.0,
+    CONF_FRICTION: 5.0,
     CONF_DRY_DIVISOR: 2.0,
 }
 

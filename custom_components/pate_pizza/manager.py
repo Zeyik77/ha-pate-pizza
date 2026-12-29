@@ -27,6 +27,15 @@ _LOGGER = logging.getLogger(__name__)
 
 PORTIONS = {"balls", "ball_weight", "yeast"}  # les changer ne fait pas une autre recette
 MODIFIED = " (modifiée)"
+PRESETS_VERSION = 2
+# Recettes fournies par la 1.0, remplacées par celles de l'e-book.
+RETIRED = {
+    "Napolitaine contemporaine 75 % biga", "Biga 50 %, nuit au frigo", "Poolish de la veille", "Directe 24 h au froid",
+}
+
+
+def _filled(recipe: dict[str, Any]) -> dict[str, Any]:
+    return {**dough.NEUTRAL, **recipe}
 
 
 class PizzaManager:
@@ -50,11 +59,19 @@ class PizzaManager:
 
     async def async_load(self) -> None:
         if data := await self.store.async_load():
-            self.recipe = {**self.recipe, **data["recipe"]}
-            self.saved = data["saved"]
-            self.journal = data["journal"]
-            self.batch = data["batch"]
-            self.bake_at = dt_util.parse_datetime(data["bake_at"]) or self.bake_at
+            stored = _filled(data["recipe"])
+            self.saved = {key: _filled(recipe) for key, recipe in data["saved"].items()}
+            self.journal = [{**item, "recipe": _filled(item["recipe"])} for item in data["journal"]]
+            if batch := data["batch"]:
+                self.batch = {**batch, "recipe": _filled(batch["recipe"])}
+            if data.get("presets", 1) < PRESETS_VERSION and stored["name"].removesuffix(MODIFIED) in RETIRED:
+                self.recipe.update({key: stored[key] for key in PORTIONS})
+                if self.batch:
+                    self.bake_at = dt_util.parse_datetime(data["bake_at"]) or self.bake_at
+                self.store.async_delay_save(self._data, 1)
+            else:
+                self.recipe = stored
+                self.bake_at = dt_util.parse_datetime(data["bake_at"]) or self.bake_at
 
     @callback
     def async_start(self) -> None:
@@ -95,7 +112,7 @@ class PizzaManager:
     def _data(self) -> dict[str, Any]:
         return {
             "recipe": self.recipe, "saved": self.saved, "journal": self.journal, "batch": self.batch,
-            "bake_at": self.bake_at.isoformat(),
+            "bake_at": self.bake_at.isoformat(), "presets": PRESETS_VERSION,
         }
 
     # --- lecture ------------------------------------------------------------------------------------------------
@@ -118,7 +135,12 @@ class PizzaManager:
 
     @property
     def active_recipe(self) -> dict[str, Any]:
-        return self.batch["recipe"] if self.batch else self.recipe
+        """Celle de la fournée en cours, figée ; sinon l'affichée, levure ajustée à la cuisine si besoin."""
+        if self.batch:
+            return self.batch["recipe"]
+        if self.recipe["yeast_auto"]:
+            return {**self.recipe, "yeast_pct": dough.auto_yeast(self.room_temp)}
+        return self.recipe
 
     @property
     def quantities(self) -> dict[str, float]:
@@ -166,8 +188,12 @@ class PizzaManager:
             if source is None:
                 raise ServiceValidationError(f"Recette inconnue : {preset}")
             recipe = dict(source)
+            if preset in dough.PRESETS:
+                recipe.update({key: self.recipe[key] for key in PORTIONS})
         renamed = "name" in changes or all(recipe[k] == v or k in PORTIONS for k, v in changes.items())
         recipe.update(changes)
+        if "yeast_pct" in changes:
+            recipe["yeast_auto"] = False
         if not renamed and not recipe["name"].endswith(MODIFIED):
             recipe["name"] += MODIFIED
         try:
@@ -216,7 +242,7 @@ class PizzaManager:
             raise ServiceValidationError("L'heure de cuisson est déjà passée : choisis-en une nouvelle")
         self.batch = {
             "id": uuid4().hex[:8], "started_at": dt_util.utcnow().isoformat(),
-            "recipe": dict(self.recipe), "done": {}, "notified": [],
+            "recipe": dict(self.active_recipe), "done": {}, "notified": [],
         }
         self._changed()
 

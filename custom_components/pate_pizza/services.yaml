@@ -98,7 +98,23 @@ set_recipe:
           step: 0.5
           mode: box
           unit_of_measurement: "h"
+    point_h:
+      selector:
+        number:
+          min: 0
+          max: 12
+          step: 0.5
+          mode: box
+          unit_of_measurement: "h"
     bulk_h:
+      selector:
+        number:
+          min: 0
+          max: 96
+          step: 0.5
+          mode: box
+          unit_of_measurement: "h"
+    ball_cold_h:
       selector:
         number:
           min: 0

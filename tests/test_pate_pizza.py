@@ -13,6 +13,9 @@ from custom_components.pate_pizza import dough
 from custom_components.pate_pizza.const import CARD_FILE, VERSION
 
 D = "pate_pizza"
+BIGA = {**dough.PRESETS[dough.DEFAULT_PRESET], **dough.NEUTRAL, "name": "Napolitaine contemporaine 75 % biga", "method": "biga", "hydration": 70,
+        "pref_pct": 75, "yeast_pct": 1, "bassinage": 10, "pref_h": 20, "bulk_h": 21, "proof_h": 5, "balls": 4}
+RECIPES = {**dough.PRESETS, "biga": BIGA}
 S = "sensor.pate_a_pizza_prochaine_etape"
 
 @pytest.fixture(autouse=True)
@@ -34,20 +37,20 @@ async def call(hass, name, /, **data):
     await hass.services.async_call(D, name, data, blocking=True)
     await hass.async_block_till_done()
 
-@pytest.mark.parametrize("key", dough.PRESETS)
+@pytest.mark.parametrize("key", RECIPES)
 @pytest.mark.parametrize("yeast", dough.YEASTS)
 def test_mass_balance(key, yeast):
-    r = {**dough.PRESETS[key], "yeast": yeast}
+    r = {**RECIPES[key], "yeast": yeast}
     dough.check(r)
     q = dough.quantities(r, 2)
-    assert q["flour"] + q["water"] + q["salt"] + q["oil"] + q["yeast"] == pytest.approx(750, abs=0.3)
+    assert q["flour"] + q["water"] + q["salt"] + q["oil"] + q["yeast"] == pytest.approx(r["balls"] * 250, abs=0.3)
     assert q["water"] / q["flour"] == pytest.approx(r["hydration"] / 100, abs=0.001)
     assert q["pref_flour"] + q["final_flour"] == pytest.approx(q["flour"], abs=0.2)
     assert q["pref_water"] + q["final_water"] == pytest.approx(q["water"], abs=0.2)
 
 def test_plan_order():
     bake = dt_util.utcnow()
-    for r in dough.PRESETS.values():
+    for r in RECIPES.values():
         q = dough.quantities(r, 2)
         p = dough.build_plan(r, q, dough.water_temps(r, q, 20, 24, 6), bake, 24)
         assert p[-1]["at"] == bake
@@ -71,7 +74,7 @@ async def test_batch(hass, entry, freezer):
     notif = async_mock_service(hass, "notify", "mobile_app_tel")
     await call(hass, "set_recipe", balls=4)
     await call(hass, "start")
-    assert hass.states.get(S).state == "preferment"
+    assert hass.states.get(S).state == "petrissage"
     with pytest.raises(ServiceValidationError):
         await call(hass, "start")
     m = entry.runtime_data
@@ -99,25 +102,25 @@ async def test_batch(hass, entry, freezer):
 
 async def test_reload_undo_shift(hass, entry):
     await call(hass, "start"); await call(hass, "step_done"); await call(hass, "step_done"); await call(hass, "step_undo")
-    assert hass.states.get(S).state == "petrissage"
+    assert hass.states.get(S).state == "boulage"
     old = entry.runtime_data.bake_at
     await hass.services.async_call("datetime", "set_value", {"entity_id": "datetime.pate_a_pizza_heure_de_cuisson", "datetime": (old + timedelta(hours=2)).isoformat()}, blocking=True)
     assert await hass.config_entries.async_reload(entry.entry_id); await hass.async_block_till_done()
-    assert hass.states.get(S).state == "petrissage"
+    assert hass.states.get(S).state == "boulage"
     assert entry.runtime_data.bake_at == old + timedelta(hours=2)
     ev = await hass.services.async_call("calendar", "get_events", {"entity_id": "calendar.pate_a_pizza_etapes", "duration": {"days": 9}}, blocking=True, return_response=True)
-    assert len(ev["calendar.pate_a_pizza_etapes"]["events"]) >= 5
+    assert len(ev["calendar.pate_a_pizza_etapes"]["events"]) == 5
     await call(hass, "cancel"); assert hass.states.get(S).state == "aucune"
 
 async def test_recipes(hass, entry):
     with pytest.raises(ServiceValidationError):
-        await call(hass, "set_recipe", pref_pct=100, pref_hydration=80)
+        await call(hass, "set_recipe", method="biga", pref_pct=100, pref_hydration=80)
     await call(hass, "set_recipe", balls=5); assert "modifiée" not in entry.runtime_data.recipe["name"]
     await call(hass, "set_recipe", hydration=67); await call(hass, "set_recipe", salt=3)
     assert entry.runtime_data.recipe["name"].count("modifiée") == 1
     await call(hass, "save_recipe", name="Essai 67")
     k = [p for p in hass.states.get(S).attributes["presets"] if p["custom"]][0]["key"]
-    await call(hass, "set_recipe", preset="poolish"); await call(hass, "set_recipe", preset=k)
+    await call(hass, "set_recipe", preset="directe_ambiante"); await call(hass, "set_recipe", preset=k)
     assert entry.runtime_data.recipe["hydration"] == 67
     await call(hass, "delete_recipe", key=k)
     hass.states.async_set("sensor.cuisine", "unavailable"); await hass.async_block_till_done()
@@ -139,3 +142,57 @@ def test_versions():
     version = json.loads((root / "manifest.json").read_text())["version"]
     assert version == VERSION
     assert f'const VERSION = "{version}";' in (root / "frontend" / CARD_FILE).read_text()
+
+
+def test_ebook_figures():
+    """Chiffres de l'e-book pour 188 g de farine."""
+    for key, room, yeast, oil in (("directe_24h_froid", 20, 0.47, 4.7), ("directe_ambiante", 15, 0.74, 4.5),
+                                  ("directe_ambiante", 20, 0.55, 4.5), ("directe_ambiante", 25, 0.44, 4.5)):
+        r = {**dough.PRESETS[key], "yeast": "fraiche"}
+        if r["yeast_auto"]:
+            r["yeast_pct"] = dough.auto_yeast(room)
+        q = dough.quantities(r, 2)
+        k = 188 / q["flour"]
+        assert q["yeast"] * k == pytest.approx(yeast, abs=0.01)
+        assert q["salt"] * k == pytest.approx(4.7, abs=0.05)
+        assert q["oil"] * k == pytest.approx(oil, abs=0.05)
+        assert q["water"] * k == pytest.approx(122, abs=0.5)
+        assert dough.water_temps(r, q, room, 24, 5)["knead"] == 60 - 2 * room - 5
+
+
+async def test_auto_yeast(hass, entry):
+    m = entry.runtime_data
+    await call(hass, "set_recipe", preset="directe_ambiante")
+    first = m.quantities["yeast"]
+    hass.states.async_set("sensor.cuisine", "16", {"unit_of_measurement": "°C"})
+    await hass.async_block_till_done()
+    colder = m.quantities["yeast"]
+    assert colder > first
+    await call(hass, "set_bake_time")
+    await call(hass, "start")
+    hass.states.async_set("sensor.cuisine", "25", {"unit_of_measurement": "°C"})
+    await hass.async_block_till_done()
+    assert m.quantities["yeast"] == colder  # figée pendant la fournée
+    await call(hass, "cancel")
+    await call(hass, "set_recipe", yeast_pct=0.3)
+    assert m.recipe["yeast_auto"] is False
+
+
+async def test_upgrade_from_1_0(hass, hass_storage):
+    old = {k: v for k, v in BIGA.items() if k not in dough.NEUTRAL}
+    e = MockConfigEntry(domain=D, entry_id="abc", options={})
+    hass_storage["pate_pizza.abc"] = {"version": 1, "minor_version": 1, "key": "pate_pizza.abc", "data": {
+        "recipe": old, "saved": {"perso_1": {**old, "name": "Ma biga"}}, "batch": None,
+        "bake_at": dt_util.utcnow().isoformat(),
+        "journal": [{"id": "j1", "date": dt_util.utcnow().isoformat(), "recipe": old, "rating": 4, "notes": "", "room": 20}]}}
+    e.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(e.entry_id)
+    await hass.async_block_till_done()
+    m = e.runtime_data
+    assert m.recipe["name"] == "Directe 24 h au froid" and m.recipe["balls"] == 4
+    assert m.bake_at > dt_util.utcnow()
+    await call(hass, "reuse", id="j1")
+    assert m.recipe["method"] == "biga"
+    assert await hass.config_entries.async_reload(e.entry_id)  # une biga reprise ensuite reste en place
+    assert e.runtime_data.recipe["method"] == "biga"
+    assert "perso_1" in e.runtime_data.saved

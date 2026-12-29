@@ -15,6 +15,7 @@
         "data_description": {
           "notify": "Un rappel part à chaque étape, avec un bouton « C'est fait ».",
           "room_sensor": "Sert à calculer la température de l'eau. Facultatif.",
+          "target_temp": "Température à laquelle arrêter le pétrissage.",
           "friction": "Degrés gagnés par la pâte dans le pétrin. À ajuster après une fournée en mesurant la pâte."
         }
       }
@@ -38,6 +39,7 @@
         "data_description": {
           "notify": "Un rappel part à chaque étape, avec un bouton « C'est fait ».",
           "room_sensor": "Sert à calculer la température de l'eau. Facultatif.",
+          "target_temp": "Température à laquelle arrêter le pétrissage.",
           "friction": "Degrés gagnés par la pâte dans le pétrin. À ajuster après une fournée en mesurant la pâte."
         }
       }
@@ -53,6 +55,7 @@
           "petrissage": "Pétrir",
           "frigo": "Mettre au frigo",
           "boulage": "Bouler",
+          "sortie": "Sortir les pâtons du frigo",
           "prechauffage": "Allumer le four",
           "cuisson": "Cuire",
           "a_noter": "Fournée à noter"
@@ -157,13 +160,21 @@
           "name": "Durée du préferment",
           "description": "Durée du préferment."
         },
+        "point_h": {
+          "name": "Pointage en masse, à température ambiante",
+          "description": "Pointage en masse, à température ambiante."
+        },
         "bulk_h": {
           "name": "Masse au frigo",
           "description": "Masse au frigo."
         },
+        "ball_cold_h": {
+          "name": "Pâtons au frigo",
+          "description": "Pâtons au frigo."
+        },
         "proof_h": {
-          "name": "Apprêt des pâtons",
-          "description": "Apprêt des pâtons."
+          "name": "Pâtons à température ambiante",
+          "description": "Pâtons à température ambiante."
         },
         "preheat_min": {
           "name": "Préchauffage",
