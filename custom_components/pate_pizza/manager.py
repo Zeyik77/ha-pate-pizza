@@ -34,8 +34,20 @@ RETIRED = {
 }
 
 
+# Noms de la 1.1.0.
+RENAMED = {"Directe 24 h au froid": "Direct 24h à TC", "Directe 6 à 8 h, température ambiante": "Direct 6 à 8h à TA"}
+
+
 def _filled(recipe: dict[str, Any]) -> dict[str, Any]:
     return {**dough.NEUTRAL, **recipe}
+
+
+def _upgraded(recipe: dict[str, Any]) -> dict[str, Any]:
+    recipe = _filled(recipe)
+    base = recipe["name"].removesuffix(MODIFIED)
+    if base in RENAMED and recipe["point_h"] > 0:  # la 1.0 avait une autre recette du même nom, sans pointage
+        recipe["name"] = RENAMED[base] + recipe["name"][len(base):]
+    return recipe
 
 
 class PizzaManager:
@@ -59,11 +71,11 @@ class PizzaManager:
 
     async def async_load(self) -> None:
         if data := await self.store.async_load():
-            stored = _filled(data["recipe"])
+            stored = _upgraded(data["recipe"])
             self.saved = {key: _filled(recipe) for key, recipe in data["saved"].items()}
-            self.journal = [{**item, "recipe": _filled(item["recipe"])} for item in data["journal"]]
+            self.journal = [{**item, "recipe": _upgraded(item["recipe"])} for item in data["journal"]]
             if batch := data["batch"]:
-                self.batch = {**batch, "recipe": _filled(batch["recipe"])}
+                self.batch = {**batch, "recipe": _upgraded(batch["recipe"])}
             if data.get("presets", 1) < PRESETS_VERSION and stored["name"].removesuffix(MODIFIED) in RETIRED:
                 self.recipe.update({key: stored[key] for key in PORTIONS})
                 if self.batch:

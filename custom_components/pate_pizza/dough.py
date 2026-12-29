@@ -40,10 +40,10 @@ _COMMON = {
 # Proportions et durées des deux fiches de l'e-book d'Aymeric Provence.
 PRESETS: dict[str, dict[str, Any]] = {
     "directe_24h_froid": {
-        **_COMMON, "name": "Directe 24 h au froid", "oil": 2.5, "yeast_pct": 0.25, "ball_cold_h": 24, "proof_h": 2,
+        **_COMMON, "name": "Direct 24h à TC", "oil": 2.5, "yeast_pct": 0.25, "ball_cold_h": 24, "proof_h": 2,
     },
     "directe_ambiante": {
-        **_COMMON, "name": "Directe 6 à 8 h, température ambiante", "oil": 2.4, "yeast_pct": 0.29, "yeast_auto": True,
+        **_COMMON, "name": "Direct 6 à 8h à TA", "oil": 2.4, "yeast_pct": 0.29, "yeast_auto": True,
         "proof_h": 5,
     },
 }

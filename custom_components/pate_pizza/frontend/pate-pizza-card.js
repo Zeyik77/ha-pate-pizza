@@ -1,12 +1,12 @@
 /* Carte Pâte à pizza, servie par l'intégration pate_pizza. */
-const VERSION = "1.1.0";
+const VERSION = "1.1.1";
 const DOMAIN = "pate_pizza";
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v, d = 1) => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: d });
 const grams = (v) => `${num(v, v < 10 ? 2 : 0)} g`;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-const METHODS = { biga: "Biga", poolish: "Poolish", directe: "Directe" };
+const METHODS = { biga: "Biga", poolish: "Poolish", directe: "Direct" };
 const YEASTS = { seche: "Sèche", fraiche: "Fraîche" };
 // champ: [libellé, unité, pas, visible en directe]
 const SETTINGS = {

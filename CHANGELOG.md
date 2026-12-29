@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 1.1.1
+
+- Recettes renommées « Direct 24h à TC » (température contrôlée) et « Direct 6 à 8h à TA » (température ambiante).
+
 ## 1.1.0
 
 - Deux recettes fournies, celles de l'e-book d'Aymeric Provence : directe 24 h au froid, directe 6 à 8 h à température ambiante. Elles remplacent les quatre recettes de départ.

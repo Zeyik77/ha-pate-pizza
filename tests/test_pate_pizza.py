@@ -189,10 +189,24 @@ async def test_upgrade_from_1_0(hass, hass_storage):
     assert await hass.config_entries.async_setup(e.entry_id)
     await hass.async_block_till_done()
     m = e.runtime_data
-    assert m.recipe["name"] == "Directe 24 h au froid" and m.recipe["balls"] == 4
+    assert m.recipe["name"] == "Direct 24h à TC" and m.recipe["balls"] == 4
     assert m.bake_at > dt_util.utcnow()
     await call(hass, "reuse", id="j1")
     assert m.recipe["method"] == "biga"
     assert await hass.config_entries.async_reload(e.entry_id)  # une biga reprise ensuite reste en place
     assert e.runtime_data.recipe["method"] == "biga"
     assert "perso_1" in e.runtime_data.saved
+
+
+async def test_renamed_from_1_1(hass, hass_storage):
+    old = {**dough.PRESETS["directe_24h_froid"], "name": "Directe 24 h au froid (modifiée)", "hydration": 63}
+    e = MockConfigEntry(domain=D, entry_id="abc", options={})
+    hass_storage["pate_pizza.abc"] = {"version": 1, "minor_version": 1, "key": "pate_pizza.abc", "data": {
+        "recipe": old, "saved": {}, "batch": None, "presets": 2, "bake_at": dt_util.utcnow().isoformat(),
+        "journal": [{"id": "j1", "date": dt_util.utcnow().isoformat(), "recipe": {**old, "name": "Directe 24 h au froid"},
+                     "rating": 4, "notes": "", "room": 20}]}}
+    e.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(e.entry_id)
+    m = e.runtime_data
+    assert m.recipe["name"] == "Direct 24h à TC (modifiée)" and m.recipe["hydration"] == 63
+    assert m.journal[0]["recipe"]["name"] == "Direct 24h à TC"
