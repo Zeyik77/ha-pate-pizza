@@ -227,3 +227,14 @@ def test_mon_fournil():
     assert [(s["key"], (bake - s["at"]).total_seconds() / 3600) for s in plan] == [
         ("preferment", 52), ("preferment_frigo", 49), ("petrissage", 29), ("boulage", 27.75), ("patons_frigo", 27),
         ("sortie", 3), ("prechauffage", 0.75), ("cuisson", 0)]
+
+
+async def test_renamed_from_1_2(hass, hass_storage):
+    old = {**dough.PRESETS["mode_pizzaiolo"], "name": "Mode pizzaiolo activé (biga)"}
+    e = MockConfigEntry(domain=D, entry_id="abc", options={})
+    hass_storage["pate_pizza.abc"] = {"version": 1, "minor_version": 1, "key": "pate_pizza.abc", "data": {
+        "recipe": old, "saved": {}, "presets": 2, "bake_at": dt_util.utcnow().isoformat(), "journal": [],
+        "batch": {"id": "b", "started_at": dt_util.utcnow().isoformat(), "recipe": old, "done": {}, "notified": []}}}
+    e.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(e.entry_id)
+    assert e.runtime_data.recipe["name"] == e.runtime_data.batch["recipe"]["name"] == "Biga 35% 48h"

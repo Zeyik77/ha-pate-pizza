@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 1.2.1
+
+- « Mode pizzaiolo activé (biga) » devient « Biga 35% 48h ».
+
 ## 1.2.0
 
 - Nouvelle recette « Mode pizzaiolo activé (biga) », d'après le protocole de monfournil.fr.

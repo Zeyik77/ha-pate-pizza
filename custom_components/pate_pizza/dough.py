@@ -51,7 +51,7 @@ PRESETS: dict[str, dict[str, Any]] = {
         "proof_h": 5,
     },
     "mode_pizzaiolo": {
-        **_COMMON, "name": "Mode pizzaiolo activé (biga)", "method": BIGA, "oil": 2.5, "pref_pct": 35,
+        **_COMMON, "name": "Biga 35% 48h", "method": BIGA, "oil": 2.5, "pref_pct": 35,
         "pref_hydration": 45.2, "yeast_pct": 1.06, "pref_h": 3, "pref_cold_h": 20, "point_h": 0.75,
         "ball_rest_h": 0.75, "ball_cold_h": 24, "proof_h": 3, "guide": "monfournil",
     },

@@ -34,8 +34,12 @@ RETIRED = {
 }
 
 
-# Noms de la 1.1.0.
-RENAMED = {"Directe 24 h au froid": "Direct 24h à TC", "Directe 6 à 8 h, température ambiante": "Direct 6 à 8h à TA"}
+# Noms des versions précédentes.
+RENAMED = {
+    "Directe 24 h au froid": "Direct 24h à TC",
+    "Directe 6 à 8 h, température ambiante": "Direct 6 à 8h à TA",
+    "Mode pizzaiolo activé (biga)": "Biga 35% 48h",
+}
 
 
 def _filled(recipe: dict[str, Any]) -> dict[str, Any]:
