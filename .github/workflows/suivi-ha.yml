@@ -21,8 +21,9 @@ jobs:
           python-version: "3.14"
       - name: Installer la dernière version de Home Assistant
         run: |
-          pip install -U homeassistant
-          python - <<'PY'
+          python -m venv /tmp/ha
+          /tmp/ha/bin/pip install -U homeassistant
+          /tmp/ha/bin/python - <<'PY'
           import json, urllib.request
           from homeassistant.const import __version__ as installee
           derniere = json.load(urllib.request.urlopen("https://pypi.org/pypi/homeassistant/json"))["info"]["version"]
@@ -31,7 +32,7 @@ jobs:
               raise SystemExit("Dernière version non installable ici : augmenter sans doute python-version dans ce fichier.")
           PY
       - name: Installer l'intégration, s'en servir, l'enlever
-        run: python tests/essai_ha.py
+        run: /tmp/ha/bin/python tests/essai_ha.py
 
   hassfest:
     runs-on: ubuntu-latest

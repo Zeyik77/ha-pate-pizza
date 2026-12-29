@@ -74,9 +74,15 @@ def defaults(schema):
     return data
 
 
-def scenario():
+def scenario(process):
     global token
-    wait("Home Assistant ne démarre pas", lambda: api("GET", "/api/onboarding"), 420)
+
+    def started():
+        if process.poll() is not None:
+            raise RuntimeError("Home Assistant s'est arrêté au démarrage")
+        return api("GET", "/api/onboarding")
+
+    wait("Home Assistant ne démarre pas", started, 420)
     client = BASE + "/"
     user = api("POST", "/api/onboarding/users", {
         "client_id": client, "name": "Essai", "username": "essai", "password": secrets.token_hex(12), "language": "fr",
@@ -147,7 +153,7 @@ def run():
             stdout=stream, stderr=subprocess.STDOUT,
         )
         try:
-            scenario()
+            scenario(process)
         except BaseException:
             print("--- Fin du journal de Home Assistant\n" + out.read_text()[-4000:])
             raise
