@@ -1,5 +1,5 @@
 /* Carte Pâte à pizza, servie par l'intégration pate_pizza. */
-const VERSION = "1.2.2";
+const VERSION = "1.3.0";
 const DOMAIN = "pate_pizza";
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v, d = 1) => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: d });
@@ -45,6 +45,9 @@ function gap(iso) {
   const txt = a < 60 ? `${a} min` : h < 48 ? `${h} h${a % 60 && h < 10 ? ` ${String(a % 60).padStart(2, "0")}` : ""}` : `${Math.floor(h / 24)} j${h % 24 ? ` ${h % 24} h` : ""}`;
   return min > 0 ? `dans ${txt}` : a < 2 ? "maintenant" : `en retard de ${txt}`;
 }
+const span = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${String(min % 60).padStart(2, "0")}` : ""}`);
+const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const CRITERIA = { crumb: "Alvéolage", handling: "Tenue de la pâte", taste: "Goût" };
 const isNight = (iso) => { const h = new Date(iso).getHours(); return h >= 23 || h < 7; };
 
 /* ---------- scènes ---------- */
@@ -127,6 +130,10 @@ ol time{text-align:right;font-variant-numeric:tabular-nums}ol time b{display:blo
 .dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--mut);background:var(--card-background-color,#fff);margin:3px 2px;z-index:1}.done .dot{background:var(--basil);border-color:var(--basil)}.now .dot{background:var(--tomato);border-color:var(--tomato)}
 .done{color:var(--mut)}ol p{margin:2px 0 0;font-size:13px;color:var(--mut)}.now p{color:var(--ink)}
 .stars{display:flex;justify-content:center}.stars button{width:48px;height:48px;font-size:28px;color:var(--mut)}.stars .on,.sc{color:var(--cheese)}
+.mini{display:flex;align-items:center;justify-content:space-between}.mini .stars button{width:40px;height:44px;font-size:22px}
+.panel{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:10px}.panel p{margin:0}.panel .row{align-items:center}.count{font-size:34px;font-weight:600;font-variant-numeric:tabular-nums;text-align:center;line-height:1.1}
+.unit{display:flex;align-items:center;gap:6px}.unit .txt{width:84px;text-align:right}.photo{width:100%;max-height:260px;object-fit:cover;border-radius:12px;display:block}
+.pick{display:flex;align-items:center;justify-content:center;cursor:pointer}.pick input{position:absolute;opacity:0;width:1px;height:1px}.pick:focus-within{outline:2px solid var(--tomato);outline-offset:2px}
 .log{border-bottom:1px solid var(--line);padding-bottom:12px}.log:last-child{border:0;padding:0}.log header{display:flex;justify-content:space-between;gap:8px;font-weight:600}.log p{margin:2px 0;overflow-wrap:anywhere}.link{min-height:44px;padding:0 12px 0 0;text-decoration:underline;text-underline-offset:3px;color:var(--ink)}
 @keyframes puff{50%{transform:scale(1.05,1.08)}}@keyframes rise{0%,100%{transform:scaleY(.78)}50%{transform:scaleY(1.08)}}@keyframes bub{0%,100%{transform:scale(.3);opacity:.3}50%{transform:scale(1.3);opacity:1}}
 @keyframes hook{0%,100%{transform:translateX(-8px)}50%{transform:translateX(8px)}}@keyframes jig{0%,100%{transform:rotate(-5deg) scaleX(1.05)}50%{transform:rotate(5deg)}}@keyframes fl{50%{transform:scale(.85,1.25)}}@keyframes gl{0%,100%{opacity:.25}50%{opacity:.5}}@keyframes snow{0%{transform:translateY(-4px);opacity:0}30%{opacity:.9}100%{transform:translateY(24px);opacity:0}}@keyframes spin{to{transform:rotate(360deg)}}
@@ -173,7 +180,63 @@ class PatePizzaCard extends HTMLElement {
     root.addEventListener("toggle", (e) => { if (e.target.dataset?.open) this._open[e.target.dataset.open] = e.target.open; }, true);
   }
 
-  disconnectedCallback() { clearInterval(this._tick); }
+  disconnectedCallback() { clearInterval(this._tick); clearInterval(this._fast); this._fast = null; }
+
+  _toast(message) { this.dispatchEvent(new CustomEvent("hass-notification", { bubbles: true, composed: true, detail: { message } })); }
+
+  // Compte à rebours à la seconde, sans redessiner la carte.
+  _countdown() {
+    const c = this._state?.attributes.countdown;
+    if (!c) { clearInterval(this._fast); this._fast = null; return; }
+    const left = Math.max(0, Math.ceil((new Date(c.end) - Date.now()) / 1000));
+    const el = this.shadowRoot.getElementById("count");
+    if (el && el.textContent !== clock(left)) el.textContent = clock(left);
+    if (left === 0 && this._rang !== c.end) { this._rang = c.end; this._beep(); }
+    if (!this._fast && this.isConnected) this._fast = setInterval(() => this._countdown(), 250);
+  }
+
+  _beep() {
+    const ctx = this._audio;
+    if (!ctx) return;
+    [0, 0.35, 0.7].forEach((t) => {
+      const osc = ctx.createOscillator();
+      const vol = ctx.createGain();
+      osc.frequency.value = 880;
+      vol.gain.value = 0.25;
+      osc.connect(vol).connect(ctx.destination);
+      osc.start(ctx.currentTime + t);
+      osc.stop(ctx.currentTime + t + 0.2);
+    });
+  }
+
+  async _upload(file) {
+    if (!file) return;
+    this._uploading = true;
+    this._render();
+    try {
+      // Réduite avant l'envoi : une photo de téléphone dépasse souvent la limite de Home Assistant.
+      const img = await createImageBitmap(file, { imageOrientation: "from-image" });
+      const k = Math.min(1, 1280 / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * k);
+      canvas.height = Math.round(img.height * k);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((ok) => canvas.toBlob(ok, "image/jpeg", 0.85));
+      const form = new FormData();
+      form.append("file", new File([blob], "pizza.jpg", { type: "image/jpeg" }));
+      const res = await this._hass.fetchWithAuth("/api/image/upload", { method: "POST", body: form });
+      if (!res.ok) throw new Error(`erreur ${res.status}`);
+      const old = this._draft.photo;
+      this._draft.photo = (await res.json()).id;
+      if (old) this._dropPhoto(old);
+    } catch (err) {
+      this._toast(`Photo non envoyée : ${err?.message || "format illisible"}`);
+    }
+    this._uploading = false;
+    this._render();
+  }
+
+  _dropPhoto(id) { this._hass.callWS({ type: "image/delete", image_id: id }).catch(() => {}); }
 
   set hass(hass) {
     const before = this._state;
@@ -189,7 +252,7 @@ class PatePizzaCard extends HTMLElement {
       await this._hass.callService(DOMAIN, service, data);
       return true;
     } catch (err) {
-      this.dispatchEvent(new CustomEvent("hass-notification", { bubbles: true, composed: true, detail: { message: err?.message || "Action refusée" } }));
+      this._toast(err?.message || "Action refusée");
       return false;
     }
   }
@@ -217,7 +280,8 @@ class PatePizzaCard extends HTMLElement {
       const v = parseFloat(String(t.value).replace(",", "."));
       if (Number.isFinite(v)) this._set(t.dataset.num, this._bounded(t.dataset.num, t.dataset.num === "balls" ? Math.round(v) : v));
       else t.value = this._recipe()[t.dataset.num];
-    } else if (t.id === "preset" && t.value) this._call("set_recipe", { preset: t.value });
+    } else if (t.id === "photo") this._upload(t.files[0]);
+    else if (t.id === "preset" && t.value) this._call("set_recipe", { preset: t.value });
     else if (t.id === "bake" && t.value) this._call("set_bake_time", { when: new Date(t.value).toISOString() });
   }
 
@@ -225,7 +289,7 @@ class PatePizzaCard extends HTMLElement {
     const b = e.target.closest("[data-do]");
     if (!b) return;
     const { do: act, arg, key } = b.dataset;
-    if (["cancel", "delete_journal", "delete_recipe"].includes(act) && this._confirm !== act + (arg || "")) {
+    if (["cancel", "delete_journal", "delete_recipe", "reset_friction"].includes(act) && this._confirm !== act + (arg || "")) {
       this._confirm = act + (arg || "");
       setTimeout(() => { this._confirm = null; this._render(); }, 4000);
       return this._render();
@@ -234,15 +298,35 @@ class PatePizzaCard extends HTMLElement {
     if (act === "tab") this._tab = arg;
     else if (act === "step") this._set(key, this._bounded(key, Number(this._recipe()[key]) + Number(arg)), 450);
     else if (act === "set") this._set(key, arg);
-    else if (act === "star") this._draft.rating = Number(arg);
+    else if (act === "star") this._draft[key] = this._draft[key] === Number(arg) && key !== "rating" ? 0 : Number(arg);
+    else if (act === "drop_photo") { this._dropPhoto(this._draft.photo); this._draft.photo = null; }
     else if (act === "save") {
       const name = (this._draft.name ?? "").trim();
       if (!name) return this.shadowRoot.querySelector("[data-draft=name]")?.focus();
       if (await this._call("save_recipe", { name })) this._draft.name = "";
       this._html.body = null;
     } else if (act === "finish") {
-      if (await this._call("finish", { rating: this._draft.rating, notes: this._draft.notes })) { this._draft = { rating: 0, notes: "" }; this._tab = "journal"; }
-    } else if (act === "start") { if (await this._call("start")) this._tab = "planning"; }
+      const d = this._draft;
+      const data = { rating: d.rating, notes: d.notes ?? "" };
+      for (const k of [...Object.keys(CRITERIA), "photo"]) if (d[k]) data[k] = d[k];
+      if (d.flour?.trim()) data.flour = d.flour.trim();
+      const bake = parseInt(d.bake, 10);
+      if (bake) data.bake_seconds = bake;
+      if (await this._call("finish", data)) { this._draft = { rating: 0, notes: "" }; this._tab = "journal"; }
+    } else if (act === "dough_temp") {
+      const v = parseFloat(String(this._draft.dough ?? "").replace(",", "."));
+      if (!Number.isFinite(v)) return this.shadowRoot.querySelector("[data-draft=dough]")?.focus();
+      if (await this._call("set_dough_temp", { temperature: v })) this._draft.dough = "";
+    } else if (act === "timer_start") {
+      const kind = arg;
+      const v = parseFloat(String(this._draft[`t_${kind}`] ?? "").replace(",", "."));
+      this._audio ??= window.AudioContext ? new AudioContext() : null;
+      this._audio?.resume();
+      const data = { timer: kind };
+      if (Number.isFinite(v)) data.seconds = Math.round(kind === "petrissage" ? v * 60 : v);
+      await this._call("timer_start", data);
+    } else if (act === "adjust") await this._call("adjust", { mode: arg });
+    else if (act === "start") { if (await this._call("start")) this._tab = "planning"; }
     else if (act === "reuse") { if (await this._call("reuse", { id: arg })) this._tab = "recette"; }
     else if (act === "delete_journal") await this._call(act, { id: arg });
     else if (act === "delete_recipe") await this._call(act, { key: arg });
@@ -289,10 +373,13 @@ class PatePizzaCard extends HTMLElement {
     this._put("tabs", `<div class="tabs" role="tablist">${[["recette", active ? "Ingrédients" : "Recette"], ["planning", "Planning"], ["journal", "Journal"]].map(([k, l]) => `<button role="tab" data-do="tab" data-arg="${k}" aria-selected="${this._tab === k}">${l}</button>`).join("")}</div>`);
     // Ne pas effacer une saisie en cours.
     const focused = root.activeElement;
-    if (focused?.matches("input,textarea,select") && root.getElementById("body").contains(focused)) return;
+    if (focused?.matches("input:not([type=file]),textarea,select") && root.getElementById("body").contains(focused)) return;
+    if (active && !next) this._prefill(a);
+    if (next && a.timers[next.key]) this._draft[`t_${next.key}`] ??= num(next.key === "petrissage" ? a.timers.petrissage / 60 : a.timers[next.key]).replace(/\s/g, "");
     const html = this[`_${this._tab}`](a, st.state, active, next);
     this._put("body", html);
     for (const el of root.querySelectorAll("[data-draft]")) el.value = this._draft[el.dataset.draft] ?? "";
+    this._countdown();
   }
 
   _head(state, a, next) {
@@ -330,12 +417,41 @@ class PatePizzaCard extends HTMLElement {
     return a.plan.filter((s) => s.items.length).map((s) => `<div class="ing"><h4>${esc(s.name)}${temp[s.key] == null ? "" : `<span>eau à ${temp[s.key]} °C</span>`}</h4><dl>${s.items.map((i) => `<dt>${esc(i.name)}</dt><dd>${esc(i.qty)}</dd>`).join("")}</dl></div>`).join("");
   }
 
-  _recette(a, state, active) {
+  // Retard, température de pâte et minuteur : communs aux onglets Ingrédients et Planning.
+  _alerts(a) {
+    const d = a.delay;
+    const late = !d ? "" : `<div class="panel" role="status"><p><b>${span(d.minutes)} de retard.</b> Sans rien changer, la levée en cours sera raccourcie d'autant.</p>
+      ${d.cold ? `<button class="cta" data-do="adjust" data-arg="frigo">Raccourcir le frigo (${num(d.cold_h)} h → ${span(Math.round(d.cold_h * 60 - d.minutes))})</button>` : ""}
+      <button class="${d.cold ? "ghost" : "cta"}" data-do="adjust" data-arg="repas">Décaler le repas à ${when(new Date(+new Date(a.bake_at) + d.minutes * 6e4)).time}</button>
+      <button class="ghost" data-do="adjust" data-arg="garder">Garder l'horaire</button></div>`;
+    const k = a.knead;
+    if (!k || k.water == null) return late;
+    if (k.dough_temp != null) return `${late}<p class="note">Pâte mesurée à ${num(k.dough_temp)} °C. Échauffement du pétrin retenu : ${num(a.friction.value)} °C.</p>`;
+    return `${late}<div class="panel"><p><b>Température de la pâte ?</b> Mesurée à cœur en fin de pétrissage (${num(a.target_temp)} °C visés), elle règle l'eau des prochaines fournées.</p>
+      <div class="row"><label class="unit"><input class="txt" inputmode="decimal" data-draft="dough" aria-label="Température de la pâte">°C</label><button class="ghost" data-do="dough_temp">Enregistrer</button></div></div>`;
+  }
+
+  _timerPanel(a, next) {
+    const c = a.countdown;
+    if (c) return `<div class="panel"><p>${c.kind === "petrissage" ? "Pétrissage" : "Cuisson"}</p><div class="count" id="count" role="timer"></div><button class="ghost" data-do="timer_stop">Arrêter le minuteur</button></div>`;
+    const kind = next?.key;
+    if (!a.timers[kind]) return "";
+    const min = kind === "petrissage";
+    return `<div class="panel"><div class="row"><label class="unit"><input class="txt" inputmode="decimal" data-draft="t_${kind}" aria-label="Durée du minuteur">${min ? "min" : "s"}</label><button class="ghost" data-do="timer_start" data-arg="${kind}">Lancer le minuteur</button></div></div>`;
+  }
+
+  _prefill(a) {
+    const last = a.journal.find((j) => j.flour);
+    this._draft.flour ??= last?.flour ?? "";
+    this._draft.bake ??= String(a.timers.cuisson);
+  }
+
+  _recette(a, state, active, next) {
     const q = a.quantities;
-    const total = `<p class="note">Total : farine ${grams(q.flour)}, eau ${grams(q.water)}. Calculé pour une cuisine à ${num(a.room_temp)} °C.</p>`;
+    const total = `<p class="note">Total : farine ${grams(q.flour)}, eau ${grams(q.water)}. Calculé pour une cuisine à ${num(a.room_temp)} °C${a.friction.measured ? `, avec ${num(a.friction.value)} °C d'échauffement mesuré` : ""}.</p>`;
     const warm = a.water_temps.too_warm ? '<p class="warn">Même avec de l\'eau glacée, la pâte finira trop chaude : passe farine et préferment 30 min au frigo avant de pétrir.</p>' : "";
     const range = !active && a.recipe.point_h > 0 && (a.room_temp < 19 || a.room_temp > 24) ? `<p class="warn">Ta cuisine est à ${num(a.room_temp)} °C : cette recette demande 19 à 24 °C pour la levée. Trouve un endroit plus ${a.room_temp < 19 ? "chaud" : "frais"}.</p>` : "";
-    if (active) return this._ingredients(a) + total + warm;
+    if (active) return this._alerts(a) + this._ingredients(a) + total + warm + this._timerPanel(a, next) + (next ? this._cta(state, a, next) : this._rate(a));
     const direct = this._recipe().method === "directe";
     const rows = (set) => Object.entries(set).filter(([, d]) => !direct || d[3]).map(([k, d]) => this._stepper(k, d, a)).join("");
     const hit = a.presets.find((p) => p.name === a.recipe.name);
@@ -344,7 +460,7 @@ class PatePizzaCard extends HTMLElement {
     return `<select id="preset" aria-label="Recette de départ">${hit ? "" : `<option value="" selected>${esc(a.recipe.name)}</option>`}${mine.length ? `<optgroup label="Mes recettes">${mine.map(opt).join("")}</optgroup>` : ""}<optgroup label="Points de départ">${a.presets.filter((p) => !p.custom).map(opt).join("")}</optgroup></select>
       <div>${this._stepper("balls", ["Pâtons", "", 1], a)}${this._stepper("ball_weight", ["Poids d'un pâton", "g", 10], a)}</div>
       ${this._ingredients(a)}${total}${warm}${range}
-      <div><details data-open="set"${this._open.set ? " open" : ""}><summary>Réglages de la pâte</summary>${this._seg("method", METHODS, "Méthode")}${this._seg("yeast", YEASTS, "Levure")}${rows(SETTINGS)}${this._recipe().yeast_auto ? `<p class="note">Levure ajustée toute seule à la température de la cuisine (${num(a.room_temp)} °C). La modifier fige la dose.</p>` : ""}</details>
+      <div><details data-open="set"${this._open.set ? " open" : ""}><summary>Réglages de la pâte</summary>${this._seg("method", METHODS, "Méthode")}${this._seg("yeast", YEASTS, "Levure")}${rows(SETTINGS)}${a.friction.measured ? `<p class="note">Échauffement du pétrin : ${num(a.friction.value)} °C, déduit de ${a.friction.count} mesure${a.friction.count > 1 ? "s" : ""}.</p><button class="link" data-do="reset_friction">${this._confirm === "reset_friction" ? "Confirmer" : "Oublier les mesures"}</button>` : ""}${this._recipe().yeast_auto ? `<p class="note">Levure ajustée toute seule à la température de la cuisine (${num(a.room_temp)} °C). La modifier fige la dose.</p>` : ""}</details>
       <details data-open="save"${this._open.save ? " open" : ""}><summary>Enregistrer cette recette</summary><div class="row"><input class="txt" data-draft="name" maxlength="60" placeholder="Nom de la recette" aria-label="Nom de la recette"><button class="ghost" data-do="save">Enregistrer</button></div>
       ${hit?.custom ? `<button class="link" data-do="delete_recipe" data-arg="${esc(hit.key)}">${this._confirm === `delete_recipe${hit.key}` ? "Confirmer la suppression" : `Supprimer « ${esc(hit.name)} »`}</button>` : ""}</details></div>
       ${this._cta(state, a)}`;
@@ -356,30 +472,47 @@ class PatePizzaCard extends HTMLElement {
     const lateStart = !active && new Date(a.plan[0].at) < Date.now() - 6e4;
     const night = a.plan.filter((s) => !s.done_at && isNight(s.at));
     const direct = this._recipe().method === "directe";
-    return `<label class="field"><span>Cuisson</span><input class="txt" style="width:auto" type="datetime-local" id="bake" value="${local}"></label>
+    return `${this._alerts(a)}<label class="field"><span>Cuisson</span><input class="txt" style="width:auto" type="datetime-local" id="bake" value="${local}"></label>
       ${lateStart ? `<p class="warn">Trop court : il aurait fallu commencer ${gap(a.plan[0].at).replace("en retard de", "il y a")}. Décale la cuisson ou raccourcis les durées.</p>` : ""}
       ${night.length ? `<p class="warn">🌙 ${night.length > 1 ? "Des étapes tombent" : `« ${esc(night[0].name)} » tombe`} entre 23 h et 7 h.${active ? "" : " Joue sur les durées ci-dessous."}</p>` : ""}
       ${active ? "" : '<button class="ghost" data-do="set_bake_time">Premier dîner possible (19 h 30)</button>'}
-      <ol>${a.plan.map((s) => { const w = when(s.at); return `<li class="${s.done_at ? "done" : s === next ? "now" : ""}"><time datetime="${s.at}"><b>${w.time}</b><small>${w.label}</small></time><span class="dot"></span><div><b>${esc(s.name)}</b>${isNight(s.at) && !s.done_at ? " 🌙" : ""}${s.done_at ? `<p>Fait à ${when(s.done_at).time}</p>` : active && s !== next ? "" : `<p>${esc(s.text)}</p>`}</div></li>`; }).join("")}</ol>
+      <ol>${a.plan.map((s) => { const w = when(s.done_at ?? s.at); return `<li class="${s.done_at ? "done" : s === next ? "now" : ""}"><time datetime="${s.at}"><b>${w.time}</b><small>${w.label}</small></time><span class="dot"></span><div><b>${esc(s.name)}</b>${isNight(s.at) && !s.done_at ? " 🌙" : ""}${s.done_at ? "<p>Fait</p>" : active && s !== next ? "" : `<p>${esc(s.text)}</p>`}</div></li>`; }).join("")}</ol>
       ${active ? "" : `<details data-open="times"${this._open.times ?? night.length ? " open" : ""}><summary>Durées</summary>${Object.entries(TIMES).filter(([k, x]) => !direct || x[3] || this._recipe()[k] > 0).map(([k, x]) => this._stepper(k, x, a)).join("")}</details>`}
-      ${active && !next ? this._rate() : this._cta(state, a, next)}
+      ${active ? this._timerPanel(a, next) : ""}
+      ${active && !next ? this._rate(a) : this._cta(state, a, next)}
       ${active ? `<div class="row">${a.plan.some((s) => s.done_at) ? '<button class="ghost" data-do="step_undo">Annuler la dernière étape</button>' : ""}<button class="ghost" data-do="cancel">${this._confirm === "cancel" ? "Confirmer l'abandon" : "Abandonner"}</button></div>` : ""}`;
   }
 
-  _rate() {
-    const r = this._draft.rating;
-    return `<div class="stars" role="group" aria-label="Note">${[1, 2, 3, 4, 5].map((n) => `<button data-do="star" data-arg="${n}" class="${n <= r ? "on" : ""}" aria-label="${n} sur 5" aria-pressed="${n === r}">${n <= r ? "★" : "☆"}</button>`).join("")}</div>
-      <textarea class="txt" rows="3" maxlength="500" data-draft="notes" aria-label="Remarques" placeholder="Alvéoles, tenue de la pâte, cuisson…"></textarea>
-      ${r ? '<button class="cta" data-do="finish">Ajouter au journal</button>' : '<p class="note">Choisis une note pour archiver la fournée.</p>'}`;
+  _stars(key, label) {
+    const r = this._draft[key] || 0;
+    return `<div class="stars" role="group" aria-label="${label}">${[1, 2, 3, 4, 5].map((n) => `<button data-do="star" data-key="${key}" data-arg="${n}" class="${n <= r ? "on" : ""}" aria-label="${n} sur 5" aria-pressed="${n === r}">${n <= r ? "★" : "☆"}</button>`).join("")}</div>`;
+  }
+
+  _rate(a) {
+    const d = this._draft;
+    const flours = [...new Set(a.journal.map((j) => j.flour).filter(Boolean))];
+    const photo = !a.photos ? "" : `${d.photo ? `<img class="photo" src="/api/image/serve/${d.photo}/512x512" alt="Photo de la fournée">` : ""}
+      <div class="row"><label class="ghost pick">${this._uploading ? "Envoi…" : d.photo ? "Changer la photo" : "Ajouter une photo"}<input type="file" id="photo" accept="image/*"></label>${d.photo ? '<button class="ghost" data-do="drop_photo">Retirer</button>' : ""}</div>`;
+    return `${this._stars("rating", "Note globale")}
+      <div>${Object.entries(CRITERIA).map(([k, l]) => `<div class="mini"><span>${l}</span>${this._stars(k, l)}</div>`).join("")}</div>
+      <label class="field"><span>Farine</span><input class="txt" style="width:62%" maxlength="60" list="flours" data-draft="flour" placeholder="Caputo Nuvola…"></label><datalist id="flours">${flours.map((f) => `<option value="${esc(f)}">`).join("")}</datalist>
+      <label class="field"><span>Cuisson</span><span class="unit"><input class="txt" inputmode="numeric" data-draft="bake">s</span></label>
+      <textarea class="txt" rows="3" maxlength="500" data-draft="notes" aria-label="Remarques" placeholder="Ce qu'il faut garder ou changer la prochaine fois…"></textarea>
+      ${photo}
+      ${d.rating ? '<button class="cta" data-do="finish">Ajouter au journal</button>' : '<p class="note">Choisis une note globale pour archiver la fournée.</p>'}`;
   }
 
   _journal(a, state, active, next) {
-    const rate = active && !next ? this._rate() : "";
+    const rate = active && !next ? this._rate(a) : "";
     if (!a.journal.length) return `${rate}<p class="note">Tes fournées notées apparaîtront ici, avec leur recette complète pour comparer et recommencer.</p>`;
     return rate + a.journal.map((j) => {
       const r = j.recipe;
       const parts = [METHODS[r.method] + (r.method === "directe" ? "" : ` ${num(r.pref_pct)} % (à ${num(r.pref_hydration)} %)`), `hydratation ${num(r.hydration)} %`, `sel ${num(r.salt)} %`, r.oil ? `huile ${num(r.oil)} %` : "", r.pref_cold_h ? `préferment au frigo ${num(r.pref_cold_h)} h` : "", r.point_h ? `pointage ${num(r.point_h, 2)} h` : "", r.bulk_h ? `masse au frigo ${num(r.bulk_h)} h` : "", r.ball_cold_h ? `pâtons au frigo ${num(r.ball_cold_h)} h` : "", `apprêt ${num(r.proof_h)} h`].filter(Boolean);
+      const marks = Object.entries(CRITERIA).filter(([k]) => j[k]).map(([k, l], i) => `${i ? l.toLowerCase() : l} ${j[k]}/5`);
+      const facts = [j.flour ? esc(j.flour) : "", j.dough_temp ? `pâte à ${num(j.dough_temp)} °C` : "", j.bake_seconds ? `cuisson ${num(j.bake_seconds)} s` : ""].filter(Boolean);
       return `<div class="log"><header><span>${new Date(j.date).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</span><span class="sc" role="img" aria-label="${j.rating} sur 5">${"★".repeat(j.rating)}${"☆".repeat(5 - j.rating)}</span></header>
+        ${/^[0-9a-f]{32}$/.test(j.photo ?? "") ? `<img class="photo" loading="lazy" src="/api/image/serve/${j.photo}/512x512" alt="Photo de la fournée">` : ""}
+        ${marks.length ? `<p>${marks.join(", ")}</p>` : ""}${facts.length ? `<p>${facts.join(", ")}</p>` : ""}
         ${j.notes ? `<p>${esc(j.notes)}</p>` : ""}<p class="note">${esc(r.name)} : ${parts.join(", ")}</p>
         ${active ? "" : `<button class="link" data-do="reuse" data-arg="${esc(j.id)}">Refaire celle-ci</button>`}<button class="link" data-do="delete_journal" data-arg="${esc(j.id)}">${this._confirm === `delete_journal${j.id}` ? "Confirmer" : "Supprimer"}</button></div>`;
     }).join("");

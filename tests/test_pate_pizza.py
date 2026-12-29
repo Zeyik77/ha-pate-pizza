@@ -49,7 +49,7 @@ def test_mass_balance(key, yeast):
     assert q["pref_water"] + q["final_water"] == pytest.approx(q["water"], abs=0.2)
 
 def test_plan_order():
-    bake = dt_util.utcnow()
+    bake = dt_util.utcnow().replace(microsecond=0)
     for r in RECIPES.values():
         q = dough.quantities(r, 2)
         p = dough.build_plan(r, q, dough.water_temps(r, q, 20, 24, 6), bake, 24)
@@ -222,7 +222,7 @@ def test_mon_fournil():
         assert q[key] * k == pytest.approx(value, abs=tol), key
     temps = dough.water_temps(r, q, 21, 24, 5)
     assert temps["pref"] == 20 and 22 <= temps["knead"] <= 32
-    bake = dt_util.utcnow()
+    bake = dt_util.utcnow().replace(microsecond=0)
     plan = dough.build_plan(r, q, temps, bake, 24)
     assert [(s["key"], (bake - s["at"]).total_seconds() / 3600) for s in plan] == [
         ("preferment", 52), ("preferment_frigo", 49), ("petrissage", 29), ("boulage", 27.75), ("patons_frigo", 27),
@@ -254,3 +254,104 @@ async def test_change_method(hass, entry):
         await call(hass, "set_recipe", salt=2.5)
     await call(hass, "set_recipe", method="biga", yeast_pct=0.5)
     assert m.recipe["yeast_pct"] == 0.5
+
+
+def test_friction_round_trip():
+    """La valeur déduite d'une mesure redonne la température visée à la fournée suivante."""
+    for r in RECIPES.values():
+        q = dough.quantities(r, 2)
+        first = dough.water_temps(r, q, 21, 24, 5)["knead"]
+        found = dough.friction_from(r, q, 21, first, 25.5)
+        again = dough.water_temps(r, q, 21, 24, found, measured=True)["knead"]
+        assert dough.friction_from(r, q, 21, again, 24) == pytest.approx(found, abs=0.4)
+
+
+async def test_dough_temp(hass, entry):
+    m = entry.runtime_data
+    await call(hass, "start")
+    with pytest.raises(ServiceValidationError):
+        await call(hass, "set_dough_temp", temperature=25)
+    await call(hass, "step_done")
+    water = m.water_temps["knead"]
+    await call(hass, "set_dough_temp", temperature=26)
+    first = m.friction
+    assert m.friction_measured and m.water_temps["knead"] == water  # figée pour la fournée en cours
+    await call(hass, "set_dough_temp", temperature=24)
+    assert m.friction == pytest.approx(first - 2) and m.learned["count"] == 1
+    with pytest.raises(ServiceValidationError):
+        await call(hass, "set_dough_temp", temperature=10)
+    await call(hass, "step_undo")
+    assert m.learned is None
+    await call(hass, "step_done")
+    await call(hass, "set_dough_temp", temperature=24)
+    await call(hass, "finish", rating=4, flour="Nuvola", crumb=3, bake_seconds=90, photo="a" * 32)
+    j = hass.states.get(S).attributes["journal"][0]
+    assert (j["dough_temp"], j["flour"], j["crumb"], j["bake_seconds"]) == (24, "Nuvola", 3, 90)
+    assert "taste" not in j
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "friction": 7})
+    await hass.async_block_till_done()
+    assert not entry.runtime_data.friction_measured and entry.runtime_data.friction == 7
+
+
+async def test_delay(hass, entry, freezer):
+    m = entry.runtime_data
+    await call(hass, "start")
+    bake = m.bake_at
+    freezer.move_to(m.plan[0]["at"] + timedelta(minutes=30))
+    await call(hass, "step_done")
+    assert m.delay is None  # durée normale du pétrissage
+    await call(hass, "step_undo")
+    freezer.tick(3600)
+    await call(hass, "step_done")
+    assert m.delay == {"minutes": 60, "cold": "ball_cold_h", "cold_h": 24}
+    before = m.next_step["at"]
+    await call(hass, "adjust", mode="frigo")
+    assert m.delay is None and m.bake_at == bake
+    assert m.next_step["at"] - before == timedelta(hours=1) and m.batch["recipe"]["ball_cold_h"] == 23
+    assert dough.PRESETS["directe_24h_froid"]["ball_cold_h"] == 24 and m.recipe["ball_cold_h"] == 24
+    with pytest.raises(ServiceValidationError):
+        await call(hass, "adjust", mode="repas")
+    await call(hass, "step_done")
+    freezer.move_to(m.next_step["at"] + timedelta(minutes=45))
+    await call(hass, "step_done")
+    assert m.delay["minutes"] == 40 and m.delay["cold"] is None
+    await call(hass, "adjust", mode="repas")
+    assert m.bake_at - bake == timedelta(minutes=40) and m.delay is None
+
+
+async def test_timer_and_room(hass, entry, freezer):
+    notif = async_mock_service(hass, "notify", "mobile_app_tel")
+    m = entry.runtime_data
+    await call(hass, "start")
+    await call(hass, "timer_start", timer="petrissage", seconds=480)
+    freezer.tick(481); async_fire_time_changed(hass); await hass.async_block_till_done()
+    assert len(notif) == 1 and "Pétrissage" in notif[0].data["title"] and m.countdown is None
+    assert m.timers["petrissage"] == 480
+    await call(hass, "timer_start", timer="cuisson"); await call(hass, "timer_stop")
+    freezer.tick(100); async_fire_time_changed(hass); await hass.async_block_till_done()
+    assert len(notif) == 1
+    freezer.move_to(m.plan[0]["at"]); async_fire_time_changed(hass); await hass.async_block_till_done()
+    await call(hass, "step_done")
+    count = len(notif)
+    for value, minutes, expected in (("26", 5, 0), ("22", 11, 0), ("26", 11, 1), ("27", 11, 1)):
+        hass.states.async_set("sensor.cuisine", value, {"unit_of_measurement": "°C"})
+        await hass.async_block_till_done()
+        freezer.tick(minutes * 60 + 1); async_fire_time_changed(hass); await hass.async_block_till_done()
+        assert len(notif) == count + expected, value
+
+
+async def test_photo(hass, entry, hass_client):
+    import io
+    import aiohttp
+    from PIL import Image
+
+    assert await async_setup_component(hass, "image_upload", {})
+    buf = io.BytesIO(); Image.new("RGB", (40, 30), "red").save(buf, "JPEG"); buf.seek(0)
+    form = aiohttp.FormData(); form.add_field("file", buf, filename="p.jpg", content_type="image/jpeg")
+    client = await hass_client()
+    photo = (await (await client.post("/api/image/upload", data=form)).json())["id"]
+    assert (await client.get(f"/api/image/serve/{photo}/512x512")).status == 200
+    await call(hass, "start"); await call(hass, "finish", rating=5, photo=photo)
+    await call(hass, "delete_journal", id=entry.runtime_data.journal[0]["id"])
+    await hass.async_block_till_done()
+    assert (await client.get(f"/api/image/serve/{photo}/512x512")).status == 404

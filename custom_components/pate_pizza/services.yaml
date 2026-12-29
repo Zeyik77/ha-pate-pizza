@@ -1,3 +1,42 @@
+set_dough_temp:
+  fields:
+    temperature:
+      required: true
+      selector:
+        number:
+          min: 10
+          max: 40
+          step: 0.1
+          mode: box
+          unit_of_measurement: "°C"
+reset_friction:
+adjust:
+  fields:
+    mode:
+      required: true
+      selector:
+        select:
+          options:
+            - repas
+            - frigo
+            - garder
+timer_start:
+  fields:
+    timer:
+      required: true
+      selector:
+        select:
+          options:
+            - petrissage
+            - cuisson
+    seconds:
+      selector:
+        number:
+          min: 20
+          max: 3600
+          mode: box
+          unit_of_measurement: "s"
+timer_stop:
 set_recipe:
   fields:
     preset:
@@ -188,6 +227,34 @@ finish:
           min: 1
           max: 5
     notes:
+      selector:
+        text:
+    crumb:
+      selector:
+        number:
+          min: 1
+          max: 5
+    handling:
+      selector:
+        number:
+          min: 1
+          max: 5
+    taste:
+      selector:
+        number:
+          min: 1
+          max: 5
+    flour:
+      selector:
+        text:
+    bake_seconds:
+      selector:
+        number:
+          min: 20
+          max: 3600
+          mode: box
+          unit_of_measurement: "s"
+    photo:
       selector:
         text:
 reuse:

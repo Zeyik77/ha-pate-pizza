@@ -16,7 +16,7 @@
           "notify": "Un rappel part à chaque étape, avec un bouton « C'est fait ».",
           "room_sensor": "Sert à calculer la température de l'eau. Facultatif.",
           "target_temp": "Température à laquelle arrêter le pétrissage.",
-          "friction": "Degrés gagnés par la pâte dans le pétrin. À ajuster après une fournée en mesurant la pâte."
+          "friction": "Degrés gagnés par la pâte dans le pétrin. Remplacé par la valeur mesurée dès que tu saisis la température de la pâte sur la carte. Changer ce réglage oublie les mesures."
         }
       }
     },
@@ -40,7 +40,7 @@
           "notify": "Un rappel part à chaque étape, avec un bouton « C'est fait ».",
           "room_sensor": "Sert à calculer la température de l'eau. Facultatif.",
           "target_temp": "Température à laquelle arrêter le pétrissage.",
-          "friction": "Degrés gagnés par la pâte dans le pétrin. À ajuster après une fournée en mesurant la pâte."
+          "friction": "Degrés gagnés par la pâte dans le pétrin. Remplacé par la valeur mesurée dès que tu saisis la température de la pâte sur la carte. Changer ce réglage oublie les mesures."
         }
       }
     }
@@ -102,6 +102,48 @@
     }
   },
   "services": {
+    "set_dough_temp": {
+      "name": "Enregistrer la température de la pâte",
+      "description": "Enregistrer la température de la pâte.",
+      "fields": {
+        "temperature": {
+          "name": "Température",
+          "description": "Température."
+        }
+      }
+    },
+    "reset_friction": {
+      "name": "Oublier les mesures du pétrin",
+      "description": "Oublier les mesures du pétrin."
+    },
+    "adjust": {
+      "name": "Rattraper un retard",
+      "description": "Rattraper un retard.",
+      "fields": {
+        "mode": {
+          "name": "Solution",
+          "description": "Solution."
+        }
+      }
+    },
+    "timer_start": {
+      "name": "Lancer un minuteur",
+      "description": "Lancer un minuteur.",
+      "fields": {
+        "timer": {
+          "name": "Minuteur",
+          "description": "Minuteur."
+        },
+        "seconds": {
+          "name": "Durée",
+          "description": "Durée."
+        }
+      }
+    },
+    "timer_stop": {
+      "name": "Arrêter le minuteur",
+      "description": "Arrêter le minuteur."
+    },
     "set_recipe": {
       "name": "Modifier la recette",
       "description": "Modifier la recette.",
@@ -255,6 +297,30 @@
         "notes": {
           "name": "Remarques",
           "description": "Remarques."
+        },
+        "crumb": {
+          "name": "Alvéolage",
+          "description": "Alvéolage."
+        },
+        "handling": {
+          "name": "Tenue de la pâte",
+          "description": "Tenue de la pâte."
+        },
+        "taste": {
+          "name": "Goût",
+          "description": "Goût."
+        },
+        "flour": {
+          "name": "Farine",
+          "description": "Farine."
+        },
+        "bake_seconds": {
+          "name": "Temps de cuisson",
+          "description": "Temps de cuisson."
+        },
+        "photo": {
+          "name": "Identifiant de la photo",
+          "description": "Identifiant de la photo."
         }
       }
     },

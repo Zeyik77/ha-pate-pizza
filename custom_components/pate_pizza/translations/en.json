@@ -16,7 +16,7 @@
           "notify": "A reminder is sent at each step, with a Done button.",
           "room_sensor": "Used to compute the water temperature. Optional.",
           "target_temp": "Temperature at which to stop kneading.",
-          "friction": "Degrees gained in the mixer. Adjust after measuring one batch."
+          "friction": "Degrees gained in the mixer. Replaced by the measured value once you enter the dough temperature on the card. Changing it forgets the measurements."
         }
       }
     },
@@ -40,7 +40,7 @@
           "notify": "A reminder is sent at each step, with a Done button.",
           "room_sensor": "Used to compute the water temperature. Optional.",
           "target_temp": "Temperature at which to stop kneading.",
-          "friction": "Degrees gained in the mixer. Adjust after measuring one batch."
+          "friction": "Degrees gained in the mixer. Replaced by the measured value once you enter the dough temperature on the card. Changing it forgets the measurements."
         }
       }
     }
@@ -102,6 +102,48 @@
     }
   },
   "services": {
+    "set_dough_temp": {
+      "name": "Record the dough temperature",
+      "description": "Record the dough temperature.",
+      "fields": {
+        "temperature": {
+          "name": "Temperature",
+          "description": "Temperature."
+        }
+      }
+    },
+    "reset_friction": {
+      "name": "Forget mixer measurements",
+      "description": "Forget mixer measurements."
+    },
+    "adjust": {
+      "name": "Catch up a delay",
+      "description": "Catch up a delay.",
+      "fields": {
+        "mode": {
+          "name": "Solution",
+          "description": "Solution."
+        }
+      }
+    },
+    "timer_start": {
+      "name": "Start a timer",
+      "description": "Start a timer.",
+      "fields": {
+        "timer": {
+          "name": "Timer",
+          "description": "Timer."
+        },
+        "seconds": {
+          "name": "Duration",
+          "description": "Duration."
+        }
+      }
+    },
+    "timer_stop": {
+      "name": "Stop the timer",
+      "description": "Stop the timer."
+    },
     "set_recipe": {
       "name": "Change the recipe",
       "description": "Change the recipe.",
@@ -255,6 +297,30 @@
         "notes": {
           "name": "Notes",
           "description": "Notes."
+        },
+        "crumb": {
+          "name": "Crumb",
+          "description": "Crumb."
+        },
+        "handling": {
+          "name": "Handling",
+          "description": "Handling."
+        },
+        "taste": {
+          "name": "Taste",
+          "description": "Taste."
+        },
+        "flour": {
+          "name": "Flour",
+          "description": "Flour."
+        },
+        "bake_seconds": {
+          "name": "Baking time",
+          "description": "Baking time."
+        },
+        "photo": {
+          "name": "Photo identifier",
+          "description": "Photo identifier."
         }
       }
     },

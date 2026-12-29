@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import PizzaConfigEntry, dough
-from .const import DOMAIN
+from .const import CONF_TARGET_TEMP, DOMAIN
 from .entity import PizzaEntity
 from .manager import PizzaManager
 
@@ -106,4 +106,14 @@ class StageSensor(PizzaEntity, SensorEntity):
             ],
             "limits": dough.LIMITS,
             "journal": m.journal,
+            "target_temp": m.option(CONF_TARGET_TEMP),
+            "friction": {
+                "value": m.friction, "measured": m.friction_measured,
+                "count": m.learned["count"] if m.friction_measured else 0,
+            },
+            "knead": m.batch.get("knead") if m.batch else None,
+            "delay": m.delay,
+            "timers": m.timers,
+            "countdown": m.countdown,
+            "photos": "image_upload" in m.hass.data,
         }

@@ -3,7 +3,7 @@
 from homeassistant.const import Platform
 
 DOMAIN = "pate_pizza"
-VERSION = "1.2.2"
+VERSION = "1.3.0"
 PLATFORMS = [Platform.BUTTON, Platform.CALENDAR, Platform.DATETIME, Platform.SENSOR]
 
 CARD_FILE = "pate-pizza-card.js"
@@ -27,5 +27,9 @@ DEFAULTS = {
 EVENT_STEP = f"{DOMAIN}_step"
 ACTION_DONE = "PATE_PIZZA_FAIT"
 ACTION_SNOOZE = "PATE_PIZZA_RAPPEL"
+EVENT_TIMER = f"{DOMAIN}_timer"
 SNOOZE_MINUTES = 10
+ROOM_RANGE = (19, 24)  # levée à température ambiante
+ROOM_ALERT_MINUTES = 10
+TIMERS = {"petrissage": 600, "cuisson": 90}  # secondes proposées au départ
 MAX_JOURNAL = 40

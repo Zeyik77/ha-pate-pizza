@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 1.3.0
+
+- Température de la pâte : la saisir après le pétrissage règle toute seule l'eau des prochaines fournées.
+- Retard : la carte propose de raccourcir le frigo ou de décaler le repas.
+- Minuteurs de pétrissage et de cuisson, avec notification.
+- Journal : farine, température de pâte, temps de cuisson, notes d'alvéolage, de tenue et de goût, photo.
+- Alerte si la cuisine sort de 19 à 24 °C pendant une levée.
+
 ## 1.2.2
 
 - Le choix de la méthode (biga, poolish, direct) est de nouveau visible pour toutes les recettes.

@@ -43,6 +43,21 @@
     }
   },
   "services": {
+    "set_dough_temp": {
+      "service": "mdi:pizza"
+    },
+    "reset_friction": {
+      "service": "mdi:pizza"
+    },
+    "adjust": {
+      "service": "mdi:pizza"
+    },
+    "timer_start": {
+      "service": "mdi:pizza"
+    },
+    "timer_stop": {
+      "service": "mdi:pizza"
+    },
     "set_recipe": {
       "service": "mdi:pizza"
     },

@@ -14,7 +14,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
 from . import dough
-from .const import DOMAIN, PLATFORMS
+from .const import DOMAIN, PLATFORMS, TIMERS
 from .frontend import async_remove_card, async_setup_card
 from .manager import PizzaManager
 
@@ -23,6 +23,7 @@ type PizzaConfigEntry = ConfigEntry[PizzaManager]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 _NAME = vol.All(cv.string, vol.Strip, vol.Length(min=1, max=60))
+_STARS = vol.All(vol.Coerce(int), vol.Range(min=1, max=5))
 _INTEGERS = {"balls"}
 _RECIPE_SCHEMA = vol.Schema({
     vol.Optional("preset"): cv.string,
@@ -60,9 +61,25 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     register("step_undo", {}, lambda m, d: m.step_undo())
     register("cancel", {}, lambda m, d: m.cancel())
     register("finish", {
-        vol.Required("rating"): vol.All(vol.Coerce(int), vol.Range(min=1, max=5)),
+        vol.Required("rating"): _STARS,
         vol.Optional("notes", default=""): vol.All(cv.string, vol.Length(max=500)),
-    }, lambda m, d: m.finish(d["rating"], d["notes"]))
+        vol.Optional("crumb"): _STARS,
+        vol.Optional("handling"): _STARS,
+        vol.Optional("taste"): _STARS,
+        vol.Optional("flour"): vol.All(cv.string, vol.Strip, vol.Length(max=60)),
+        vol.Optional("bake_seconds"): vol.All(vol.Coerce(int), vol.Range(min=20, max=3600)),
+        vol.Optional("photo"): cv.string,
+    }, lambda m, d: m.finish(d.pop("rating"), d.pop("notes"), d))
+    register("set_dough_temp", {
+        vol.Required("temperature"): vol.All(vol.Coerce(float), vol.Range(min=10, max=40)),
+    }, lambda m, d: m.set_dough_temp(d["temperature"]))
+    register("reset_friction", {}, lambda m, d: m.reset_friction())
+    register("adjust", {vol.Required("mode"): vol.In(["repas", "frigo", "garder"])}, lambda m, d: m.adjust(d["mode"]))
+    register("timer_start", {
+        vol.Required("timer"): vol.In(list(TIMERS)),
+        vol.Optional("seconds"): vol.All(vol.Coerce(int), vol.Range(min=10, max=3600)),
+    }, lambda m, d: m.timer_start(d["timer"], d.get("seconds")))
+    register("timer_stop", {}, lambda m, d: m.timer_stop())
     register("reuse", {vol.Required("id"): cv.string}, lambda m, d: m.reuse(d["id"]))
     register("delete_journal", {vol.Required("id"): cv.string}, lambda m, d: m.delete_journal(d["id"]))
     return True

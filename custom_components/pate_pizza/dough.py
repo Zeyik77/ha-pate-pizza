@@ -136,24 +136,62 @@ def quantities(recipe: dict[str, Any], dry_divisor: float) -> dict[str, float]:
     }
 
 
+def _dry_heat(recipe: dict[str, Any], qty: dict[str, float], room: float) -> tuple[float, float]:
+    """Masse (équivalent eau) et chaleur de tout ce qui n'est pas l'eau du pétrissage."""
+    pref_mass = qty["pref_flour"] * CP_FLOUR + qty["pref_water"]
+    flour_mass = qty["final_flour"] * CP_FLOUR
+    cold = recipe["method"] != DIRECT and recipe["pref_cold_h"] > 0
+    return pref_mass + flour_mass, pref_mass * (FRIDGE_TEMP if cold else room) + flour_mass * room
+
+
+def friction_from(
+    recipe: dict[str, Any], qty: dict[str, float], room: float, water: float, dough_temp: float
+) -> float:
+    """Degrés apportés par le pétrin, déduits de la pâte mesurée."""
+    others, heat = _dry_heat(recipe, qty, room)
+    mix = (heat + qty["final_water"] * water) / (others + qty["final_water"])
+    return round(dough_temp - mix, 1)
+
+
+def ambient_after(recipe: dict[str, Any], key: str) -> bool:
+    """La pâte attend-elle à température ambiante après cette étape ?"""
+    if key == "boulage":
+        return recipe["ball_cold_h"] <= 0 or recipe["ball_rest_h"] > 0
+    return key in ("preferment", "petrissage", "sortie")
+
+
+# Minutes de travail normales entre l'heure prévue d'une étape et « C'est fait ».
+WORK_MINUTES = {"preferment": 15, "petrissage": 30, "boulage": 15}
+_COLD_LEFT = {
+    "preferment": ["pref_cold_h", "bulk_h", "ball_cold_h"], "petrissage": ["bulk_h", "ball_cold_h"],
+    "boulage": ["ball_cold_h"],
+}
+
+
+def cold_to_shorten(recipe: dict[str, Any], key: str, hours: float) -> str | None:
+    """Le plus long passage au frigo à venir qui peut absorber ce retard sans perdre plus de 30 %."""
+    fields = [f for f in _COLD_LEFT.get(key, []) if recipe[f] > 0 and recipe[f] - hours >= 0.7 * recipe[f]]
+    return max(fields, key=lambda f: recipe[f], default=None)
+
+
 def water_temps(
-    recipe: dict[str, Any], qty: dict[str, float], room: float, target: float, friction: float
+    recipe: dict[str, Any], qty: dict[str, float], room: float, target: float, friction: float, measured: bool = False
 ) -> dict[str, Any]:
-    """Température d'eau du préferment et du pétrissage (farine supposée à température ambiante)."""
+    """Température d'eau du préferment et du pétrissage (farine supposée à température ambiante).
+
+    Une pâte directe suit la règle des 60 tant que l'échauffement du pétrin n'a pas été mesuré.
+    """
     pref = None
     if recipe["method"] == BIGA:
         # Départ à température ambiante puis frigo : eau à 20 °C ; sinon règle de Giorilli.
         pref = 20 if recipe["pref_cold_h"] > 0 else 55 - 2 * room
     elif recipe["method"] == POOLISH:
         pref = room
-    if recipe["method"] == DIRECT:
+    if recipe["method"] == DIRECT and not measured:
         knead = BASE_TEMP - 2 * room - friction
         return {"pref": None, "knead": round(min(40.0, max(2.0, knead))), "too_warm": knead < 2}
     # Bilan thermique : tout ce qui n'est pas l'eau ajoutée est à température ambiante, sauf un préferment sorti du frigo.
-    pref_mass = qty["pref_flour"] * CP_FLOUR + qty["pref_water"]
-    flour_mass = qty["final_flour"] * CP_FLOUR
-    others = pref_mass + flour_mass
-    heat = pref_mass * (FRIDGE_TEMP if recipe["pref_cold_h"] > 0 else room) + flour_mass * room
+    others, heat = _dry_heat(recipe, qty, room)
     knead = None
     if qty["final_water"] > 0:
         knead = ((target - friction) * (others + qty["final_water"]) - heat) / qty["final_water"]
@@ -191,6 +229,7 @@ def build_plan(
     steps: list[dict[str, Any]] = []
 
     def add(key: str, name: str, at: datetime, text: str, items: list[tuple[str, float]] | None = None) -> None:
+        at = (at + timedelta(milliseconds=500)).replace(microsecond=0)
         steps.append({
             "key": key, "name": name, "at": at, "text": text,
             "items": [{"name": n, "qty": _g(q)} for n, q in items or [] if q > 0],
