@@ -1,0 +1,261 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Pâte à pizza",
+        "description": "Tout se règle ici ; la recette se modifie ensuite depuis la carte.",
+        "data": {
+          "notify": "Téléphones à prévenir",
+          "room_sensor": "Capteur de température de la cuisine",
+          "room_temp": "Température ambiante par défaut",
+          "target_temp": "Température de pâte visée",
+          "friction": "Échauffement au pétrissage",
+          "dry_divisor": "Levure fraîche ÷ … = levure sèche"
+        },
+        "data_description": {
+          "notify": "Un rappel part à chaque étape, avec un bouton « C'est fait ».",
+          "room_sensor": "Sert à calculer la température de l'eau. Facultatif.",
+          "friction": "Degrés gagnés par la pâte dans le pétrin. À ajuster après une fournée en mesurant la pâte."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Déjà installée."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Réglages",
+        "data": {
+          "notify": "Téléphones à prévenir",
+          "room_sensor": "Capteur de température de la cuisine",
+          "room_temp": "Température ambiante par défaut",
+          "target_temp": "Température de pâte visée",
+          "friction": "Échauffement au pétrissage",
+          "dry_divisor": "Levure fraîche ÷ … = levure sèche"
+        },
+        "data_description": {
+          "notify": "Un rappel part à chaque étape, avec un bouton « C'est fait ».",
+          "room_sensor": "Sert à calculer la température de l'eau. Facultatif.",
+          "friction": "Degrés gagnés par la pâte dans le pétrin. À ajuster après une fournée en mesurant la pâte."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "stage": {
+        "name": "Prochaine étape",
+        "state": {
+          "aucune": "Aucune fournée",
+          "preferment": "Préparer le préferment",
+          "petrissage": "Pétrir",
+          "frigo": "Mettre au frigo",
+          "boulage": "Bouler",
+          "prechauffage": "Allumer le four",
+          "cuisson": "Cuire",
+          "a_noter": "Fournée à noter"
+        }
+      },
+      "next_time": {
+        "name": "Heure de la prochaine étape"
+      },
+      "water_temp": {
+        "name": "Température de l'eau"
+      },
+      "flour": {
+        "name": "Farine"
+      },
+      "water": {
+        "name": "Eau"
+      },
+      "salt": {
+        "name": "Sel"
+      },
+      "yeast": {
+        "name": "Levure"
+      }
+    },
+    "button": {
+      "start": {
+        "name": "Lancer la fournée"
+      },
+      "step_done": {
+        "name": "Étape faite"
+      }
+    },
+    "datetime": {
+      "bake_at": {
+        "name": "Heure de cuisson"
+      }
+    },
+    "calendar": {
+      "steps": {
+        "name": "Étapes"
+      }
+    }
+  },
+  "services": {
+    "set_recipe": {
+      "name": "Modifier la recette",
+      "description": "Modifier la recette.",
+      "fields": {
+        "preset": {
+          "name": "Recette de départ",
+          "description": "Recette de départ."
+        },
+        "name": {
+          "name": "Nom",
+          "description": "Nom."
+        },
+        "method": {
+          "name": "Méthode",
+          "description": "Méthode."
+        },
+        "yeast": {
+          "name": "Levure",
+          "description": "Levure."
+        },
+        "balls": {
+          "name": "Nombre de pâtons",
+          "description": "Nombre de pâtons."
+        },
+        "ball_weight": {
+          "name": "Poids d'un pâton",
+          "description": "Poids d'un pâton."
+        },
+        "hydration": {
+          "name": "Hydratation totale",
+          "description": "Hydratation totale."
+        },
+        "salt": {
+          "name": "Sel",
+          "description": "Sel."
+        },
+        "oil": {
+          "name": "Huile",
+          "description": "Huile."
+        },
+        "pref_pct": {
+          "name": "Farine dans le préferment",
+          "description": "Farine dans le préferment."
+        },
+        "pref_hydration": {
+          "name": "Hydratation du préferment",
+          "description": "Hydratation du préferment."
+        },
+        "yeast_pct": {
+          "name": "Levure (équivalent fraîche)",
+          "description": "Levure (équivalent fraîche)."
+        },
+        "bassinage": {
+          "name": "Eau gardée pour le bassinage",
+          "description": "Eau gardée pour le bassinage."
+        },
+        "pref_h": {
+          "name": "Durée du préferment",
+          "description": "Durée du préferment."
+        },
+        "bulk_h": {
+          "name": "Masse au frigo",
+          "description": "Masse au frigo."
+        },
+        "proof_h": {
+          "name": "Apprêt des pâtons",
+          "description": "Apprêt des pâtons."
+        },
+        "preheat_min": {
+          "name": "Préchauffage",
+          "description": "Préchauffage."
+        }
+      }
+    },
+    "save_recipe": {
+      "name": "Enregistrer la recette",
+      "description": "Enregistrer la recette.",
+      "fields": {
+        "name": {
+          "name": "Nom",
+          "description": "Nom."
+        }
+      }
+    },
+    "delete_recipe": {
+      "name": "Supprimer une recette enregistrée",
+      "description": "Supprimer une recette enregistrée.",
+      "fields": {
+        "key": {
+          "name": "Clé de la recette",
+          "description": "Clé de la recette."
+        }
+      }
+    },
+    "set_bake_time": {
+      "name": "Régler l'heure de cuisson",
+      "description": "Régler l'heure de cuisson.",
+      "fields": {
+        "when": {
+          "name": "Heure de cuisson",
+          "description": "Heure de cuisson."
+        }
+      }
+    },
+    "start": {
+      "name": "Lancer la fournée",
+      "description": "Lancer la fournée."
+    },
+    "step_done": {
+      "name": "Valider une étape",
+      "description": "Valider une étape.",
+      "fields": {
+        "step": {
+          "name": "Étape",
+          "description": "Étape."
+        }
+      }
+    },
+    "step_undo": {
+      "name": "Annuler la dernière validation",
+      "description": "Annuler la dernière validation."
+    },
+    "cancel": {
+      "name": "Abandonner la fournée",
+      "description": "Abandonner la fournée."
+    },
+    "finish": {
+      "name": "Noter et archiver la fournée",
+      "description": "Noter et archiver la fournée.",
+      "fields": {
+        "rating": {
+          "name": "Note",
+          "description": "Note."
+        },
+        "notes": {
+          "name": "Remarques",
+          "description": "Remarques."
+        }
+      }
+    },
+    "reuse": {
+      "name": "Reprendre une recette du journal",
+      "description": "Reprendre une recette du journal.",
+      "fields": {
+        "id": {
+          "name": "Identifiant de la fournée",
+          "description": "Identifiant de la fournée."
+        }
+      }
+    },
+    "delete_journal": {
+      "name": "Supprimer une ligne du journal",
+      "description": "Supprimer une ligne du journal.",
+      "fields": {
+        "id": {
+          "name": "Identifiant de la fournée",
+          "description": "Identifiant de la fournée."
+        }
+      }
+    }
+  }
+}

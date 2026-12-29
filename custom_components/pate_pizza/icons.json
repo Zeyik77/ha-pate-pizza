@@ -1,0 +1,80 @@
+{
+  "entity": {
+    "sensor": {
+      "stage": {
+        "default": "mdi:pizza"
+      },
+      "next_time": {
+        "default": "mdi:clock-outline"
+      },
+      "water_temp": {
+        "default": "mdi:thermometer-water"
+      },
+      "flour": {
+        "default": "mdi:barley"
+      },
+      "water": {
+        "default": "mdi:water"
+      },
+      "salt": {
+        "default": "mdi:shaker-outline"
+      },
+      "yeast": {
+        "default": "mdi:bacteria-outline"
+      }
+    },
+    "button": {
+      "start": {
+        "default": "mdi:play"
+      },
+      "step_done": {
+        "default": "mdi:check"
+      }
+    },
+    "datetime": {
+      "bake_at": {
+        "default": "mdi:silverware-fork-knife"
+      }
+    },
+    "calendar": {
+      "steps": {
+        "default": "mdi:pizza"
+      }
+    }
+  },
+  "services": {
+    "set_recipe": {
+      "service": "mdi:pizza"
+    },
+    "save_recipe": {
+      "service": "mdi:pizza"
+    },
+    "delete_recipe": {
+      "service": "mdi:pizza"
+    },
+    "set_bake_time": {
+      "service": "mdi:pizza"
+    },
+    "start": {
+      "service": "mdi:pizza"
+    },
+    "step_done": {
+      "service": "mdi:pizza"
+    },
+    "step_undo": {
+      "service": "mdi:pizza"
+    },
+    "cancel": {
+      "service": "mdi:pizza"
+    },
+    "finish": {
+      "service": "mdi:pizza"
+    },
+    "reuse": {
+      "service": "mdi:pizza"
+    },
+    "delete_journal": {
+      "service": "mdi:pizza"
+    }
+  }
+}

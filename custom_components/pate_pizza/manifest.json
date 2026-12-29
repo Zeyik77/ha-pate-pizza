@@ -1,0 +1,22 @@
+{
+  "domain": "pate_pizza",
+  "name": "Pâte à pizza",
+  "after_dependencies": [
+    "frontend",
+    "lovelace"
+  ],
+  "codeowners": [
+    "@Zeyik77"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http"
+  ],
+  "documentation": "https://github.com/Zeyik77/ha-pate-pizza",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/Zeyik77/ha-pate-pizza/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "1.0.0"
+}

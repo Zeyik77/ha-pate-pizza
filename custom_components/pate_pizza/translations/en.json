@@ -1,0 +1,261 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Pizza dough",
+        "description": "General settings; the recipe itself is edited from the card.",
+        "data": {
+          "notify": "Phones to notify",
+          "room_sensor": "Kitchen temperature sensor",
+          "room_temp": "Default room temperature",
+          "target_temp": "Target dough temperature",
+          "friction": "Heat added by kneading",
+          "dry_divisor": "Fresh yeast ÷ … = dry yeast"
+        },
+        "data_description": {
+          "notify": "A reminder is sent at each step, with a Done button.",
+          "room_sensor": "Used to compute the water temperature. Optional.",
+          "friction": "Degrees gained in the mixer. Adjust after measuring one batch."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Settings",
+        "data": {
+          "notify": "Phones to notify",
+          "room_sensor": "Kitchen temperature sensor",
+          "room_temp": "Default room temperature",
+          "target_temp": "Target dough temperature",
+          "friction": "Heat added by kneading",
+          "dry_divisor": "Fresh yeast ÷ … = dry yeast"
+        },
+        "data_description": {
+          "notify": "A reminder is sent at each step, with a Done button.",
+          "room_sensor": "Used to compute the water temperature. Optional.",
+          "friction": "Degrees gained in the mixer. Adjust after measuring one batch."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "stage": {
+        "name": "Next step",
+        "state": {
+          "aucune": "No batch",
+          "preferment": "Make the preferment",
+          "petrissage": "Knead",
+          "frigo": "Refrigerate",
+          "boulage": "Ball the dough",
+          "prechauffage": "Preheat the oven",
+          "cuisson": "Bake",
+          "a_noter": "Rate the batch"
+        }
+      },
+      "next_time": {
+        "name": "Next step time"
+      },
+      "water_temp": {
+        "name": "Water temperature"
+      },
+      "flour": {
+        "name": "Flour"
+      },
+      "water": {
+        "name": "Water"
+      },
+      "salt": {
+        "name": "Salt"
+      },
+      "yeast": {
+        "name": "Yeast"
+      }
+    },
+    "button": {
+      "start": {
+        "name": "Start the batch"
+      },
+      "step_done": {
+        "name": "Step done"
+      }
+    },
+    "datetime": {
+      "bake_at": {
+        "name": "Baking time"
+      }
+    },
+    "calendar": {
+      "steps": {
+        "name": "Steps"
+      }
+    }
+  },
+  "services": {
+    "set_recipe": {
+      "name": "Change the recipe",
+      "description": "Change the recipe.",
+      "fields": {
+        "preset": {
+          "name": "Base recipe",
+          "description": "Base recipe."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name."
+        },
+        "method": {
+          "name": "Method",
+          "description": "Method."
+        },
+        "yeast": {
+          "name": "Yeast",
+          "description": "Yeast."
+        },
+        "balls": {
+          "name": "Number of balls",
+          "description": "Number of balls."
+        },
+        "ball_weight": {
+          "name": "Ball weight",
+          "description": "Ball weight."
+        },
+        "hydration": {
+          "name": "Total hydration",
+          "description": "Total hydration."
+        },
+        "salt": {
+          "name": "Salt",
+          "description": "Salt."
+        },
+        "oil": {
+          "name": "Oil",
+          "description": "Oil."
+        },
+        "pref_pct": {
+          "name": "Flour in the preferment",
+          "description": "Flour in the preferment."
+        },
+        "pref_hydration": {
+          "name": "Preferment hydration",
+          "description": "Preferment hydration."
+        },
+        "yeast_pct": {
+          "name": "Yeast (fresh equivalent)",
+          "description": "Yeast (fresh equivalent)."
+        },
+        "bassinage": {
+          "name": "Water held back",
+          "description": "Water held back."
+        },
+        "pref_h": {
+          "name": "Preferment time",
+          "description": "Preferment time."
+        },
+        "bulk_h": {
+          "name": "Cold bulk",
+          "description": "Cold bulk."
+        },
+        "proof_h": {
+          "name": "Ball proofing",
+          "description": "Ball proofing."
+        },
+        "preheat_min": {
+          "name": "Preheating",
+          "description": "Preheating."
+        }
+      }
+    },
+    "save_recipe": {
+      "name": "Save the recipe",
+      "description": "Save the recipe.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Name."
+        }
+      }
+    },
+    "delete_recipe": {
+      "name": "Delete a saved recipe",
+      "description": "Delete a saved recipe.",
+      "fields": {
+        "key": {
+          "name": "Recipe key",
+          "description": "Recipe key."
+        }
+      }
+    },
+    "set_bake_time": {
+      "name": "Set the baking time",
+      "description": "Set the baking time.",
+      "fields": {
+        "when": {
+          "name": "Baking time",
+          "description": "Baking time."
+        }
+      }
+    },
+    "start": {
+      "name": "Start the batch",
+      "description": "Start the batch."
+    },
+    "step_done": {
+      "name": "Mark a step as done",
+      "description": "Mark a step as done.",
+      "fields": {
+        "step": {
+          "name": "Step",
+          "description": "Step."
+        }
+      }
+    },
+    "step_undo": {
+      "name": "Undo the last step",
+      "description": "Undo the last step."
+    },
+    "cancel": {
+      "name": "Cancel the batch",
+      "description": "Cancel the batch."
+    },
+    "finish": {
+      "name": "Rate and archive the batch",
+      "description": "Rate and archive the batch.",
+      "fields": {
+        "rating": {
+          "name": "Rating",
+          "description": "Rating."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Notes."
+        }
+      }
+    },
+    "reuse": {
+      "name": "Reuse a recipe from the journal",
+      "description": "Reuse a recipe from the journal.",
+      "fields": {
+        "id": {
+          "name": "Batch identifier",
+          "description": "Batch identifier."
+        }
+      }
+    },
+    "delete_journal": {
+      "name": "Delete a journal entry",
+      "description": "Delete a journal entry.",
+      "fields": {
+        "id": {
+          "name": "Batch identifier",
+          "description": "Batch identifier."
+        }
+      }
+    }
+  }
+}

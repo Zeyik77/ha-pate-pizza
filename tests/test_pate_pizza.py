@@ -1,0 +1,141 @@
+"""Tests dans un vrai cœur Home Assistant."""
+from datetime import timedelta
+
+import json
+from pathlib import Path
+
+import pytest
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed, async_mock_service
+from homeassistant.setup import async_setup_component
+from custom_components.pate_pizza import dough
+from custom_components.pate_pizza.const import CARD_FILE, VERSION
+
+D = "pate_pizza"
+S = "sensor.pate_a_pizza_prochaine_etape"
+
+@pytest.fixture(autouse=True)
+def _custom(enable_custom_integrations):
+    yield
+
+@pytest.fixture
+async def entry(hass):
+    hass.config.language = "fr"
+    await hass.config.async_set_time_zone("Europe/Paris")
+    hass.states.async_set("sensor.cuisine", "21.5", {"unit_of_measurement": "°C"})
+    e = MockConfigEntry(domain=D, title="Pâte à pizza", options={"notify": ["notify.mobile_app_tel"], "room_sensor": "sensor.cuisine"})
+    e.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(e.entry_id)
+    await hass.async_block_till_done()
+    return e
+
+async def call(hass, name, /, **data):
+    await hass.services.async_call(D, name, data, blocking=True)
+    await hass.async_block_till_done()
+
+@pytest.mark.parametrize("key", dough.PRESETS)
+@pytest.mark.parametrize("yeast", dough.YEASTS)
+def test_mass_balance(key, yeast):
+    r = {**dough.PRESETS[key], "yeast": yeast}
+    dough.check(r)
+    q = dough.quantities(r, 2)
+    assert q["flour"] + q["water"] + q["salt"] + q["oil"] + q["yeast"] == pytest.approx(750, abs=0.3)
+    assert q["water"] / q["flour"] == pytest.approx(r["hydration"] / 100, abs=0.001)
+    assert q["pref_flour"] + q["final_flour"] == pytest.approx(q["flour"], abs=0.2)
+    assert q["pref_water"] + q["final_water"] == pytest.approx(q["water"], abs=0.2)
+
+def test_plan_order():
+    bake = dt_util.utcnow()
+    for r in dough.PRESETS.values():
+        q = dough.quantities(r, 2)
+        p = dough.build_plan(r, q, dough.water_temps(r, q, 20, 24, 6), bake, 24)
+        assert p[-1]["at"] == bake
+        assert (bake - p[0]["at"]) == timedelta(hours=dough.total_hours(r))
+
+async def test_flow(hass):
+    async_mock_service(hass, "notify", "mobile_app_x")
+    r = await hass.config_entries.flow.async_init(D, context={"source": "user"})
+    assert r["type"] == "form"
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {})
+    assert r["type"] == "create_entry" and r["options"]["dry_divisor"] == 2
+    await hass.async_block_till_done()
+    o = await hass.config_entries.options.async_init(r["result"].entry_id)
+    o = await hass.config_entries.options.async_configure(o["flow_id"], {"notify": ["notify.mobile_app_x"], "friction": 9})
+    assert o["type"] == "create_entry"
+    await hass.async_block_till_done()
+    assert r["result"].runtime_data.option("friction") == 9
+
+async def test_batch(hass, entry, freezer):
+    assert hass.states.get(S).state == "aucune"
+    notif = async_mock_service(hass, "notify", "mobile_app_tel")
+    await call(hass, "set_recipe", balls=4)
+    await call(hass, "start")
+    assert hass.states.get(S).state == "preferment"
+    with pytest.raises(ServiceValidationError):
+        await call(hass, "start")
+    m = entry.runtime_data
+    for i, step in enumerate(list(m.plan)):
+        freezer.move_to(step["at"] + timedelta(seconds=1)); async_fire_time_changed(hass); await hass.async_block_till_done()
+        assert len(notif) == i + 1, step["key"]
+        assert step["name"] in notif[-1].data["title"]
+        if step["key"] == "petrissage":
+            hass.bus.async_fire("mobile_app_notification_action", {"action": notif[-1].data["data"]["actions"][1]["action"]})
+            await hass.async_block_till_done()
+            freezer.tick(601); async_fire_time_changed(hass); await hass.async_block_till_done()
+            assert step["name"] in notif.pop().data["title"]
+        hass.bus.async_fire("mobile_app_notification_action", {"action": notif[-1].data["data"]["actions"][0]["action"]})
+        await hass.async_block_till_done()
+    assert hass.states.get(S).state == "a_noter"
+    await call(hass, "finish", rating=4, notes="Bords moelleux")
+    assert hass.states.get(S).state == "aucune"
+    j = hass.states.get(S).attributes["journal"]
+    assert j[0]["rating"] == 4 and j[0]["recipe"]["balls"] == 4
+    await call(hass, "reuse", id=j[0]["id"])
+    # expired bake time refused, then reset
+    with pytest.raises(ServiceValidationError):
+        await call(hass, "start")
+    await call(hass, "set_bake_time"); await call(hass, "start")
+
+async def test_reload_undo_shift(hass, entry):
+    await call(hass, "start"); await call(hass, "step_done"); await call(hass, "step_done"); await call(hass, "step_undo")
+    assert hass.states.get(S).state == "petrissage"
+    old = entry.runtime_data.bake_at
+    await hass.services.async_call("datetime", "set_value", {"entity_id": "datetime.pate_a_pizza_heure_de_cuisson", "datetime": (old + timedelta(hours=2)).isoformat()}, blocking=True)
+    assert await hass.config_entries.async_reload(entry.entry_id); await hass.async_block_till_done()
+    assert hass.states.get(S).state == "petrissage"
+    assert entry.runtime_data.bake_at == old + timedelta(hours=2)
+    ev = await hass.services.async_call("calendar", "get_events", {"entity_id": "calendar.pate_a_pizza_etapes", "duration": {"days": 9}}, blocking=True, return_response=True)
+    assert len(ev["calendar.pate_a_pizza_etapes"]["events"]) >= 5
+    await call(hass, "cancel"); assert hass.states.get(S).state == "aucune"
+
+async def test_recipes(hass, entry):
+    with pytest.raises(ServiceValidationError):
+        await call(hass, "set_recipe", pref_pct=100, pref_hydration=80)
+    await call(hass, "set_recipe", balls=5); assert "modifiée" not in entry.runtime_data.recipe["name"]
+    await call(hass, "set_recipe", hydration=67); await call(hass, "set_recipe", salt=3)
+    assert entry.runtime_data.recipe["name"].count("modifiée") == 1
+    await call(hass, "save_recipe", name="Essai 67")
+    k = [p for p in hass.states.get(S).attributes["presets"] if p["custom"]][0]["key"]
+    await call(hass, "set_recipe", preset="poolish"); await call(hass, "set_recipe", preset=k)
+    assert entry.runtime_data.recipe["hydration"] == 67
+    await call(hass, "delete_recipe", key=k)
+    hass.states.async_set("sensor.cuisine", "unavailable"); await hass.async_block_till_done()
+    assert hass.states.get(S).attributes["room_temp"] == 20
+
+async def test_card(hass, entry, hass_client):
+    assert await async_setup_component(hass, "lovelace", {}); await hass.async_block_till_done()
+    assert await hass.config_entries.async_reload(entry.entry_id); await hass.async_block_till_done()
+    res = hass.data["lovelace"].resources
+    assert [i["url"] for i in res.async_items()] == ["/pate_pizza/pate-pizza-card.js?v=" + VERSION]
+    c = await hass_client(); assert (await c.get("/pate_pizza/pate-pizza-card.js")).status == 200
+    await hass.config_entries.async_remove(entry.entry_id); await hass.async_block_till_done()
+    assert not res.async_items()
+
+
+def test_versions():
+    """La même version partout, sinon le navigateur garde l'ancienne carte."""
+    root = Path(__file__).parents[1] / "custom_components" / D
+    version = json.loads((root / "manifest.json").read_text())["version"]
+    assert version == VERSION
+    assert f'const VERSION = "{version}";' in (root / "frontend" / CARD_FILE).read_text()
