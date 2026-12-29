@@ -32,6 +32,7 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
+          ignore: topics  # exigés seulement pour le catalogue officiel de HACS
 
   release:
     if: github.event_name == 'push'
