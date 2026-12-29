@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from pathlib import Path
 from typing import Any
@@ -36,7 +37,9 @@ async def async_setup_card(hass: HomeAssistant) -> None:
 
 
 async def _async_register(hass: HomeAssistant) -> None:
-    url = f"{CARD_URL}?v={VERSION}"
+    # L'empreinte du fichier évite qu'un navigateur garde une ancienne carte portant le même numéro.
+    content = await hass.async_add_executor_job((Path(__file__).parent / "frontend" / CARD_FILE).read_bytes)
+    url = f"{CARD_URL}?v={VERSION}-{hashlib.sha256(content).hexdigest()[:8]}"
     if (resources := _resources(hass)) is not None:
         try:
             await resources.async_get_info()  # force le chargement

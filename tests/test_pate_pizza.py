@@ -130,7 +130,8 @@ async def test_card(hass, entry, hass_client):
     assert await async_setup_component(hass, "lovelace", {}); await hass.async_block_till_done()
     assert await hass.config_entries.async_reload(entry.entry_id); await hass.async_block_till_done()
     res = hass.data["lovelace"].resources
-    assert [i["url"] for i in res.async_items()] == ["/pate_pizza/pate-pizza-card.js?v=" + VERSION]
+    urls = [i["url"] for i in res.async_items()]
+    assert len(urls) == 1 and urls[0].startswith(f"/pate_pizza/pate-pizza-card.js?v={VERSION}-")
     c = await hass_client(); assert (await c.get("/pate_pizza/pate-pizza-card.js")).status == 200
     await hass.config_entries.async_remove(entry.entry_id); await hass.async_block_till_done()
     assert not res.async_items()
