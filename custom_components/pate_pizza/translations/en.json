@@ -52,6 +52,8 @@
         "state": {
           "aucune": "No batch",
           "preferment": "Make the preferment",
+          "preferment_frigo": "Refrigerate the preferment",
+          "patons_frigo": "Refrigerate the balls",
           "petrissage": "Knead",
           "frigo": "Refrigerate",
           "boulage": "Ball the dough",
@@ -160,6 +162,10 @@
           "name": "Preferment time",
           "description": "Preferment time."
         },
+        "pref_cold_h": {
+          "name": "Cold preferment",
+          "description": "Cold preferment."
+        },
         "point_h": {
           "name": "Room temperature bulk",
           "description": "Room temperature bulk."
@@ -167,6 +173,10 @@
         "bulk_h": {
           "name": "Cold bulk",
           "description": "Cold bulk."
+        },
+        "ball_rest_h": {
+          "name": "Ball rest before the fridge",
+          "description": "Ball rest before the fridge."
         },
         "ball_cold_h": {
           "name": "Cold balls",

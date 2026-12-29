@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 1.2.0
+
+- Nouvelle recette « Mode pizzaiolo activé (biga) », d'après le protocole de monfournil.fr.
+- Nouvelles durées : préferment au frigo et repos des pâtons avant le frigo, chacune avec son rappel.
+- L'eau du pétrissage tient compte d'une biga sortie du frigo.
+
 ## 1.1.1
 
 - Recettes renommées « Direct 24h à TC » (température contrôlée) et « Direct 6 à 8h à TA » (température ambiante).

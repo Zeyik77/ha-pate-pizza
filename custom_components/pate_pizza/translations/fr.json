@@ -52,6 +52,8 @@
         "state": {
           "aucune": "Aucune fournée",
           "preferment": "Préparer le préferment",
+          "preferment_frigo": "Mettre le préferment au frigo",
+          "patons_frigo": "Mettre les pâtons au frigo",
           "petrissage": "Pétrir",
           "frigo": "Mettre au frigo",
           "boulage": "Bouler",
@@ -160,6 +162,10 @@
           "name": "Durée du préferment",
           "description": "Durée du préferment."
         },
+        "pref_cold_h": {
+          "name": "Préferment au frigo",
+          "description": "Préferment au frigo."
+        },
         "point_h": {
           "name": "Pointage en masse, à température ambiante",
           "description": "Pointage en masse, à température ambiante."
@@ -167,6 +173,10 @@
         "bulk_h": {
           "name": "Masse au frigo",
           "description": "Masse au frigo."
+        },
+        "ball_rest_h": {
+          "name": "Repos des pâtons avant le frigo",
+          "description": "Repos des pâtons avant le frigo."
         },
         "ball_cold_h": {
           "name": "Pâtons au frigo",

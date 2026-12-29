@@ -17,7 +17,10 @@ from .const import DOMAIN
 from .entity import PizzaEntity
 from .manager import PizzaManager
 
-STAGES = ["aucune", "preferment", "petrissage", "frigo", "boulage", "sortie", "prechauffage", "cuisson", "a_noter"]
+STAGES = [
+    "aucune", "preferment", "preferment_frigo", "petrissage", "frigo", "boulage", "patons_frigo", "sortie",
+    "prechauffage", "cuisson", "a_noter",
+]
 
 
 @dataclass(frozen=True, kw_only=True)

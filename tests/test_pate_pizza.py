@@ -210,3 +210,20 @@ async def test_renamed_from_1_1(hass, hass_storage):
     m = e.runtime_data
     assert m.recipe["name"] == "Direct 24h à TC (modifiée)" and m.recipe["hydration"] == 63
     assert m.journal[0]["recipe"]["name"] == "Direct 24h à TC"
+
+
+def test_mon_fournil():
+    """Chiffres de la page, pour 6 pâtons (1840 g annoncés)."""
+    r = {**dough.PRESETS["mode_pizzaiolo"], "yeast": "fraiche", "balls": 1, "ball_weight": 1000}
+    q = dough.quantities(r, 2)
+    k = 1080 / q["flour"]
+    for key, value, tol in (("pref_flour", 378, 1), ("pref_water", 171, 1), ("yeast", 4, 0.05), ("final_flour", 702, 1),
+                            ("final_water", 531, 1), ("salt", 27, 0.2), ("oil", 27, 0.2)):
+        assert q[key] * k == pytest.approx(value, abs=tol), key
+    temps = dough.water_temps(r, q, 21, 24, 5)
+    assert temps["pref"] == 20 and 22 <= temps["knead"] <= 32
+    bake = dt_util.utcnow()
+    plan = dough.build_plan(r, q, temps, bake, 24)
+    assert [(s["key"], (bake - s["at"]).total_seconds() / 3600) for s in plan] == [
+        ("preferment", 52), ("preferment_frigo", 49), ("petrissage", 29), ("boulage", 27.75), ("patons_frigo", 27),
+        ("sortie", 3), ("prechauffage", 0.75), ("cuisson", 0)]

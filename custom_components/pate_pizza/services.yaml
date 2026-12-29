@@ -71,7 +71,7 @@ set_recipe:
         number:
           min: 40
           max: 120
-          step: 1
+          step: 0.1
           mode: box
           unit_of_measurement: "%"
     yeast_pct:
@@ -98,12 +98,20 @@ set_recipe:
           step: 0.5
           mode: box
           unit_of_measurement: "h"
+    pref_cold_h:
+      selector:
+        number:
+          min: 0
+          max: 72
+          step: 0.5
+          mode: box
+          unit_of_measurement: "h"
     point_h:
       selector:
         number:
           min: 0
           max: 12
-          step: 0.5
+          step: 0.25
           mode: box
           unit_of_measurement: "h"
     bulk_h:
@@ -112,6 +120,14 @@ set_recipe:
           min: 0
           max: 96
           step: 0.5
+          mode: box
+          unit_of_measurement: "h"
+    ball_rest_h:
+      selector:
+        number:
+          min: 0
+          max: 6
+          step: 0.25
           mode: box
           unit_of_measurement: "h"
     ball_cold_h:

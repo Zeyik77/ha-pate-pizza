@@ -1,5 +1,5 @@
 /* Carte Pâte à pizza, servie par l'intégration pate_pizza. */
-const VERSION = "1.1.1";
+const VERSION = "1.2.0";
 const DOMAIN = "pate_pizza";
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v, d = 1) => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: d });
@@ -19,9 +19,11 @@ const SETTINGS = {
   yeast_pct: ["Levure, équivalent fraîche", "%", 0.05, true],
 };
 const TIMES = {
-  pref_h: ["Préferment", "h", 1, false],
-  point_h: ["Pointage en masse, à température ambiante", "h", 0.5, true],
+  pref_h: ["Préferment hors du frigo", "h", 1, false],
+  pref_cold_h: ["Préferment au frigo", "h", 1, false],
+  point_h: ["Pointage en masse, à température ambiante", "h", 0.25, true],
   bulk_h: ["Masse au frigo", "h", 1, false],
+  ball_rest_h: ["Repos des pâtons avant le frigo", "h", 0.25, false],
   ball_cold_h: ["Pâtons au frigo", "h", 1, true],
   proof_h: ["Pâtons à température ambiante", "h", 0.5, true],
   preheat_min: ["Préchauffage du four", "min", 5, true],
@@ -72,7 +74,7 @@ function scene(stage, balls) {
         <g class="jig" style="transform-origin:68px 88px">${ball(68, 84, 27)}</g>
         <g class="hook"><path d="M68 44v10q12 4 0 9t0 9t0 9" stroke="var(--steel-hi)" stroke-width="5" fill="none" stroke-linecap="round"/></g>
         <path d="M34 82h68q-3 30-20 30h-28q-17 0-20-30z" fill="var(--bowl)" opacity=".93"/>`;
-    case "frigo": case "sortie":
+    case "frigo": case "sortie": case "preferment_frigo": case "patons_frigo":
       return `<rect x="42" y="8" width="76" height="110" rx="9" fill="var(--steel)"/><rect x="50" y="16" width="60" height="94" rx="5" fill="var(--cold)"/>
         <path d="M50 50h60M50 90h60" stroke="var(--steel-hi)" stroke-width="3"/>${ball(80, 76, 19)}<rect x="58" y="78" width="44" height="12" rx="3" fill="var(--bowl)" opacity=".85"/>
         ${[[60, 24], [84, 20], [100, 30]].map(([x, y], i) => `<circle class="snow" style="animation-delay:${i * -1.1}s" cx="${x}" cy="${y}" r="2" fill="#fff"/>`).join("")}`;
@@ -376,7 +378,7 @@ class PatePizzaCard extends HTMLElement {
     if (!a.journal.length) return `${rate}<p class="note">Tes fournées notées apparaîtront ici, avec leur recette complète pour comparer et recommencer.</p>`;
     return rate + a.journal.map((j) => {
       const r = j.recipe;
-      const parts = [METHODS[r.method] + (r.method === "directe" ? "" : ` ${num(r.pref_pct)} % (à ${num(r.pref_hydration)} %)`), `hydratation ${num(r.hydration)} %`, `sel ${num(r.salt)} %`, r.oil ? `huile ${num(r.oil)} %` : "", r.point_h ? `pointage ${num(r.point_h)} h` : "", r.bulk_h ? `masse au frigo ${num(r.bulk_h)} h` : "", r.ball_cold_h ? `pâtons au frigo ${num(r.ball_cold_h)} h` : "", `apprêt ${num(r.proof_h)} h`].filter(Boolean);
+      const parts = [METHODS[r.method] + (r.method === "directe" ? "" : ` ${num(r.pref_pct)} % (à ${num(r.pref_hydration)} %)`), `hydratation ${num(r.hydration)} %`, `sel ${num(r.salt)} %`, r.oil ? `huile ${num(r.oil)} %` : "", r.pref_cold_h ? `préferment au frigo ${num(r.pref_cold_h)} h` : "", r.point_h ? `pointage ${num(r.point_h, 2)} h` : "", r.bulk_h ? `masse au frigo ${num(r.bulk_h)} h` : "", r.ball_cold_h ? `pâtons au frigo ${num(r.ball_cold_h)} h` : "", `apprêt ${num(r.proof_h)} h`].filter(Boolean);
       return `<div class="log"><header><span>${new Date(j.date).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</span><span class="sc" role="img" aria-label="${j.rating} sur 5">${"★".repeat(j.rating)}${"☆".repeat(5 - j.rating)}</span></header>
         ${j.notes ? `<p>${esc(j.notes)}</p>` : ""}<p class="note">${esc(r.name)} : ${parts.join(", ")}</p>
         ${active ? "" : `<button class="link" data-do="reuse" data-arg="${esc(j.id)}">Refaire celle-ci</button>`}<button class="link" data-do="delete_journal" data-arg="${esc(j.id)}">${this._confirm === `delete_journal${j.id}` ? "Confirmer" : "Supprimer"}</button></div>`;
