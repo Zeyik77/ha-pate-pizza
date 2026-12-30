@@ -1,5 +1,5 @@
 /* Carte Pâte à pizza, servie par l'intégration pate_pizza. */
-const VERSION = "1.1.0";
+const VERSION = "1.1.1";
 const DOMAIN = "pate_pizza";
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v, d = 1) => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: d });
@@ -71,7 +71,7 @@ const ring = (n, done, current = -1) => {
 const bowl = (dough) => `${dough}<path d="M36 74h88q-3 44-30 46h-28q-27-2-30-46z" fill="var(--bowl)"/><rect x="32" y="70" width="96" height="7" rx="3.5" fill="var(--bowl-hi)"/>`;
 const small = (cy, k, art) => `<g transform="translate(${CX} ${CY}) scale(${k}) translate(-80 ${-cy})">${art}</g>`;
 
-function drawing(stage, balls) {
+function drawing(stage) {
   switch (stage) {
     case "preferment":
       return small(80, 0.31, bowl(`<g class="rise" style="transform-origin:80px 76px"><path d="M42 78q2-32 20-30q8-13 22-6q18-6 24 9q12 6 10 27z" fill="var(--dough)"/>
@@ -80,16 +80,12 @@ function drawing(stage, balls) {
     case "frigo": case "sortie": case "preferment_frigo": case "patons_frigo":
       return small(63, 0.28, `<rect x="42" y="8" width="76" height="110" rx="11" fill="var(--steel)"/><rect x="51" y="17" width="58" height="92" rx="5" fill="var(--cold)"/><path d="M51 52h58" stroke="var(--steel-d)" stroke-width="4"/>
         ${ball(80, 88, 23)}${[[64, 24], [82, 20], [98, 28]].map(([x, y], i) => `<circle class="snow" style="animation-delay:${i * -1.1}s" cx="${x}" cy="${y}" r="3.5" fill="var(--steel-d)"/>`).join("")}`);
-    case "boulage": case "aucune": {
-      const n = Math.max(1, Math.min(3, balls));
-      const spots = { 1: [[0, 1, 13]], 2: [[-7.5, 1, 7.5], [7.5, 1, 7.5]], 3: [[0, -6, 7.5], [-8, 5, 7.5], [8, 5, 7.5]] }[n];
-      return spots.map(([x, y, r], i) => ball(CX + x, CY + y, r, i)).join("");
-    }
+    case "boulage": case "aucune": return ball(CX, CY + 1, 14);
     case "prechauffage": return small(96, 0.72, flames(71, 110));
     default: return pizza(CX, CY, 16, stage === "cuisson" ? "spin" : "");
   }
 }
-const scene = (stage, balls, n = 5, done = 0) => ring(n, done, stage === "aucune" || done >= n ? -1 : done) + drawing(stage, balls);
+const scene = (stage, n = 5, done = 0) => ring(n, done, stage === "aucune" || done >= n ? -1 : done) + drawing(stage);
 
 const CSS = `
 :host{display:block;--tomato:#d2402b;--cheese:#f4b23c;--mozza:#fff6e3;--basil:#4d8b3a;--crust:#dba052;--char:#47291d;--dough:#e8cb95;--dough-hi:#fff1d0;
@@ -348,7 +344,7 @@ class PatePizzaCard extends HTMLElement {
     }
     const st = this._state;
     if (!st || !st.attributes.plan) {
-      this._put("scene", scene("aucune", 3));
+      this._put("scene", scene("aucune"));
       this._put("head", '<div class="big">Pâte à pizza</div>');
       this._put("bar", ""); this._put("tabs", "");
       return this._put("body", `<p class="note">${st ? "L'intégration démarre…" : "Ajoute d'abord l'intégration « Pâte à pizza » dans Paramètres → Appareils et services."}</p>`);
@@ -356,7 +352,7 @@ class PatePizzaCard extends HTMLElement {
     const a = st.attributes;
     const active = st.state !== "aucune";
     const next = active ? a.plan.find((s) => !s.done_at) : null;
-    this._put("scene", scene(st.state, this._recipe().balls, a.plan.length, active ? a.plan.filter((x) => x.done_at).length : 0));
+    this._put("scene", scene(st.state, a.plan.length, active ? a.plan.filter((x) => x.done_at).length : 0));
     this._put("head", this._head(st.state, a, next));
     this._put("bar", '<div class="bar"></div>');
     if (this._config.compact) {

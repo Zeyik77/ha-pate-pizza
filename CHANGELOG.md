@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 1.1.1
+
+- Toujours un seul pâton dans l'anneau de la bannière.
+
 ## 1.1.0
 
 - Bannière mini, comme sur la carte Alarme : le dessin de l'étape au centre d'un anneau, avec un segment par étape.
