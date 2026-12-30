@@ -46,10 +46,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="$(jq -r .version custom_components/pate_pizza/manifest.json)"
+          version="v$(jq -r .version custom_components/pate_pizza/manifest.json)"
           if gh release view "$version" >/dev/null 2>&1; then
             echo "$version existe déjà"
           else
-            awk -v v="## $version" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > /tmp/notes.md
+            awk -v v="## ${version#v}" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > /tmp/notes.md
             gh release create "$version" --target "$GITHUB_SHA" --title "$version" --notes-file /tmp/notes.md
           fi
