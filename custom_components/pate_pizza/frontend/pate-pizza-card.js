@@ -1,5 +1,5 @@
 /* Carte Pâte à pizza, servie par l'intégration pate_pizza. */
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const DOMAIN = "pate_pizza";
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v, d = 1) => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: d });
@@ -60,54 +60,50 @@ const pizza = (cx, cy, r, cls = "") => `<g class="${cls}" style="transform-origi
   ${[[-0.35, -0.3, 0.2], [0.3, -0.35, 0.17], [0.38, 0.25, 0.21], [-0.2, 0.38, 0.19], [0, 0, 0.14]].map(([x, y, s]) => `<circle cx="${cx + x * r}" cy="${cy + y * r}" r="${s * r}" fill="var(--mozza)"/>`).join("")}
   ${[[-0.02, -0.5, 20], [0.5, -0.05, 100], [-0.5, 0.08, -40], [0.12, 0.5, 60]].map(([x, y, a]) => `<ellipse cx="${cx + x * r}" cy="${cy + y * r}" rx="${r * 0.14}" ry="${r * 0.07}" transform="rotate(${a} ${cx + x * r} ${cy + y * r})" fill="var(--basil)"/>`).join("")}
   ${[20, 75, 140, 200, 265, 320].map((a) => `<circle cx="${cx + Math.cos((a * Math.PI) / 180) * r * 0.9}" cy="${cy + Math.sin((a * Math.PI) / 180) * r * 0.9}" r="${r * 0.055}" fill="var(--char)"/>`).join("")}</g>`;
-const oven = (inside) => `<path d="M34 118V74a46 46 0 0 1 92 0v44z" fill="var(--steel)"/><rect x="26" y="112" width="108" height="8" rx="3" fill="var(--steel-d)"/>
-  <path d="M50 108V80a30 30 0 0 1 60 0v28z" fill="var(--char)"/><path d="M50 108V80a30 30 0 0 1 60 0v28z" class="glow" fill="var(--tomato)"/>${inside}
-  <rect x="74" y="14" width="12" height="18" rx="2" fill="var(--steel-d)"/>`;
-const board = '<rect x="14" y="110" width="132" height="10" rx="4" fill="var(--wood)"/>';
+// Emblème de 120 x 64 : un dessin au centre d'un anneau de n segments, dont `done` remplis.
+const [CX, CY, R] = [73, 32, 23];
+const at = (deg) => `${(CX + R * Math.sin(deg * Math.PI / 180)).toFixed(2)} ${(CY - R * Math.cos(deg * Math.PI / 180)).toFixed(2)}`;
+const ring = (n, done, current = -1) => {
+  const gap = Math.min(5, 90 / n);
+  return `<circle class="halo" cx="${CX}" cy="${CY}" r="31"/><circle class="halo far" cx="${CX}" cy="${CY}" r="41"/>${Array.from({ length: n }, (_, i) => `<path class="seg${i === current ? " now" : i < done ? " full" : ""}" d="M${at(i * 360 / n + gap)}A${R} ${R} 0 ${360 / n - 2 * gap > 180 ? 1 : 0} 1 ${at((i + 1) * 360 / n - gap)}"/>`).join("")}`;
+};
+// Dessins de 160 x 124, réduits au centre de l'anneau.
+const bowl = (dough) => `${dough}<path d="M36 74h88q-3 44-30 46h-28q-27-2-30-46z" fill="var(--bowl)"/><rect x="32" y="70" width="96" height="7" rx="3.5" fill="var(--bowl-hi)"/>`;
+const small = (cy, k, art) => `<g transform="translate(${CX} ${CY}) scale(${k}) translate(-80 ${-cy})">${art}</g>`;
 
-function scene(stage, balls) {
-  const bowl = (dough) => `${dough}<path d="M36 74h88q-3 44-30 46h-28q-27-2-30-46z" fill="var(--bowl)"/><rect x="32" y="70" width="96" height="7" rx="3.5" fill="var(--bowl-hi)"/>`;
+function drawing(stage, balls) {
   switch (stage) {
     case "preferment":
-      return bowl(`<g class="rise" style="transform-origin:80px 76px"><path d="M42 78q2-32 20-30q8-13 22-6q18-6 24 9q12 6 10 27z" fill="var(--dough)"/>
-        ${[[60, 62, 3], [80, 54, 4], [98, 62, 2.6]].map(([x, y, r], i) => `<circle class="bubble" style="animation-delay:${i * -0.9}s;transform-origin:${x}px ${y}px" cx="${x}" cy="${y}" r="${r}" fill="var(--dough-hi)"/>`).join("")}</g>`);
-    case "petrissage":
-      return `<rect x="108" y="30" width="26" height="86" rx="8" fill="var(--steel)"/><rect x="40" y="20" width="94" height="26" rx="12" fill="var(--steel)"/><circle cx="121" cy="34" r="4" fill="var(--tomato)"/>
-        <rect x="30" y="112" width="108" height="8" rx="4" fill="var(--steel-d)"/>
-        <g class="jig" style="transform-origin:68px 88px">${ball(68, 84, 27)}</g>
-        <g class="hook"><path d="M68 44v10q12 4 0 9t0 9t0 9" stroke="var(--steel-hi)" stroke-width="5" fill="none" stroke-linecap="round"/></g>
-        <path d="M34 82h68q-3 30-20 30h-28q-17 0-20-30z" fill="var(--bowl)" opacity=".93"/>`;
+      return small(80, 0.31, bowl(`<g class="rise" style="transform-origin:80px 76px"><path d="M42 78q2-32 20-30q8-13 22-6q18-6 24 9q12 6 10 27z" fill="var(--dough)"/>
+        ${[[60, 62, 4], [80, 54, 5], [98, 62, 4]].map(([x, y, r], i) => `<circle class="bubble" style="animation-delay:${i * -0.9}s;transform-origin:${x}px ${y}px" cx="${x}" cy="${y}" r="${r}" fill="var(--dough-hi)"/>`).join("")}</g>`));
+    case "petrissage": return small(80, 0.31, bowl(`<g class="jig" style="transform-origin:80px 70px">${ball(80, 62, 31)}</g>`));
     case "frigo": case "sortie": case "preferment_frigo": case "patons_frigo":
-      return `<rect x="42" y="8" width="76" height="110" rx="9" fill="var(--steel)"/><rect x="50" y="16" width="60" height="94" rx="5" fill="var(--cold)"/>
-        <path d="M50 50h60M50 90h60" stroke="var(--steel-hi)" stroke-width="3"/>${ball(80, 76, 19)}<rect x="58" y="78" width="44" height="12" rx="3" fill="var(--bowl)" opacity=".85"/>
-        ${[[60, 24], [84, 20], [100, 30]].map(([x, y], i) => `<circle class="snow" style="animation-delay:${i * -1.1}s" cx="${x}" cy="${y}" r="2" fill="#fff"/>`).join("")}`;
+      return small(63, 0.28, `<rect x="42" y="8" width="76" height="110" rx="11" fill="var(--steel)"/><rect x="51" y="17" width="58" height="92" rx="5" fill="var(--cold)"/><path d="M51 52h58" stroke="var(--steel-d)" stroke-width="4"/>
+        ${ball(80, 88, 23)}${[[64, 24], [82, 20], [98, 28]].map(([x, y], i) => `<circle class="snow" style="animation-delay:${i * -1.1}s" cx="${x}" cy="${y}" r="3.5" fill="var(--steel-d)"/>`).join("")}`);
     case "boulage": case "aucune": {
-      const n = Math.max(1, Math.min(6, balls));
-      const r = n > 4 ? 13 : n > 3 ? 16 : 19;
-      const cols = n > 4 ? 3 : n;
-      return board + Array.from({ length: n }, (_, i) => {
-        const row = Math.floor(i / cols);
-        const inRow = Math.min(cols, n - row * cols);
-        return ball(80 + ((i % cols) - (inRow - 1) / 2) * r * 2.15, 110 - r * 0.72 - row * r * 1.35, r, i);
-      }).join("");
+      const n = Math.max(1, Math.min(3, balls));
+      const spots = { 1: [[0, 1, 13]], 2: [[-7.5, 1, 7.5], [7.5, 1, 7.5]], 3: [[0, -6, 7.5], [-8, 5, 7.5], [8, 5, 7.5]] }[n];
+      return spots.map(([x, y, r], i) => ball(CX + x, CY + y, r, i)).join("");
     }
-    case "prechauffage": return oven(flames(71, 107));
-    case "cuisson": return oven(`<g transform="translate(0 6) scale(1 .96)">${pizza(80, 86, 19, "spin")}</g>${flames(54, 107)}`);
-    default: return `<ellipse cx="80" cy="116" rx="52" ry="6" fill="#0002"/>${pizza(80, 66, 48)}`;
+    case "prechauffage": return small(96, 0.72, flames(71, 110));
+    default: return pizza(CX, CY, 16, stage === "cuisson" ? "spin" : "");
   }
 }
+const scene = (stage, balls, n = 5, done = 0) => ring(n, done, stage === "aucune" || done >= n ? -1 : done) + drawing(stage, balls);
 
 const CSS = `
-:host{display:block;--tomato:#d2402b;--cheese:#f4b23c;--mozza:#fff6e3;--basil:#4d8b3a;--crust:#dba052;--char:#47291d;--dough:#e8cb95;--dough-hi:#fff1d0;--wood:#a8703f;
---steel:#9aa5ad;--steel-d:#66727b;--steel-hi:#d6dde1;--bowl:#5f8fa3;--bowl-hi:#86b3c4;--cold:#cfe6ef;--line:var(--divider-color,#8883);--soft:color-mix(in srgb,var(--primary-text-color,#222) 7%,transparent);
+:host{display:block;--tomato:#d2402b;--cheese:#f4b23c;--mozza:#fff6e3;--basil:#4d8b3a;--crust:#dba052;--char:#47291d;--dough:#e8cb95;--dough-hi:#fff1d0;
+--steel:#9aa5ad;--steel-d:#66727b;--bowl:#5f8fa3;--bowl-hi:#86b3c4;--cold:#cfe6ef;--line:var(--divider-color,#8883);--soft:color-mix(in srgb,var(--primary-text-color,#222) 7%,transparent);
 --ink:var(--primary-text-color,#222);--mut:var(--secondary-text-color,#666)}
-*{box-sizing:border-box}ha-card{overflow:hidden;color:var(--ink);font-size:14px;line-height:1.4}
+*{box-sizing:border-box}ha-card{--card:var(--card-background-color,#fff);--tint:var(--tomato);--seg:var(--cheese);overflow:hidden;color:var(--ink);font-size:14px;line-height:1.4}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
 :focus-visible{outline:2px solid var(--tomato);outline-offset:2px}
-.hero{display:grid;grid-template-columns:minmax(0,1fr) 160px;align-items:end;gap:8px;padding:16px 12px 0 16px;background:color-mix(in srgb,var(--cheese) 22%,var(--card-background-color,#fff))}
-.hero svg{display:block;width:160px;height:124px}.head{align-self:center;padding-bottom:12px;min-width:0}
-.rec{color:var(--mut);font-size:13px;overflow-wrap:anywhere}.big{font-size:21px;line-height:1.2;font-weight:600;margin:2px 0 4px;text-wrap:balance}.late{color:color-mix(in srgb,var(--tomato) 80%,var(--ink));font-weight:600}
-.bar{height:4px;background:color-mix(in srgb,var(--cheese) 35%,var(--card-background-color,#fff))}.bar i{display:block;height:100%;background:var(--tomato);transition:width .6s}
+.hero{position:relative;display:flex;align-items:center;min-height:64px;padding:8px 112px 8px 16px;overflow:hidden;background:radial-gradient(circle at calc(100% - 47px) 50%,color-mix(in srgb,var(--tint) 47%,var(--card)),color-mix(in srgb,var(--tint) 15%,var(--card)) 75%)}
+.hero svg{position:absolute;right:0;top:50%;width:120px;height:64px;margin-top:-32px;overflow:visible}.head{min-width:0}
+.halo{fill:none;stroke:var(--ink);stroke-opacity:.12}.far{stroke-opacity:.07}.seg{fill:none;stroke:var(--seg);stroke-width:4;stroke-opacity:.28}.seg.full{stroke-opacity:1}.seg.now{stroke:var(--ink);stroke-opacity:1;stroke-width:5;animation:now 2s ease-in-out infinite}@keyframes now{50%{stroke-opacity:.35}}
+.big{font-size:18px;line-height:1.25;font-weight:600;overflow-wrap:break-word}.sub{font-size:13px;color:color-mix(in srgb,var(--ink) 80%,transparent);overflow-wrap:anywhere}
+.late{color:color-mix(in srgb,var(--tomato) 60%,var(--ink));font-weight:600}
+.bar{height:4px;background:var(--tint)}
 .tabs{display:flex;padding:0 8px;border-bottom:1px solid var(--line)}.tabs button{flex:1;min-height:44px;color:var(--mut);border-bottom:3px solid transparent}
 .tabs button[aria-selected=true]{color:var(--ink);font-weight:600;border-color:var(--tomato)}
 .body{padding:14px 16px 16px;display:grid;gap:14px}
@@ -165,7 +161,7 @@ class PatePizzaCard extends HTMLElement {
   }
 
   setConfig(config) { this._config = config; this._html = {}; if (this._hass) this._render(); }
-  getCardSize() { return this._config?.compact ? 3 : 9; }
+  getCardSize() { return this._config?.compact ? 2 : 8; }
   getGridOptions() { return { columns: 12, min_columns: 6 }; }
 
   connectedCallback() {
@@ -347,7 +343,7 @@ class PatePizzaCard extends HTMLElement {
     if (!this._config || !this._hass) return;
     const root = this.shadowRoot;
     if (!root.getElementById("body")) {
-      root.innerHTML = `<style>${CSS}</style><ha-card><div class="hero"><div class="head" id="head"></div><svg viewBox="0 0 160 124" aria-hidden="true" id="scene"></svg></div><div id="bar"></div><div id="tabs"></div><div class="body" id="body"></div></ha-card>`;
+      root.innerHTML = `<style>${CSS}</style><ha-card><div class="hero"><div class="head" id="head"></div><svg viewBox="0 0 120 64" aria-hidden="true" id="scene"></svg></div><div id="bar"></div><div id="tabs"></div><div class="body" id="body"></div></ha-card>`;
       this._html = {};
     }
     const st = this._state;
@@ -360,9 +356,9 @@ class PatePizzaCard extends HTMLElement {
     const a = st.attributes;
     const active = st.state !== "aucune";
     const next = active ? a.plan.find((s) => !s.done_at) : null;
-    this._put("scene", scene(st.state, this._recipe().balls));
+    this._put("scene", scene(st.state, this._recipe().balls, a.plan.length, active ? a.plan.filter((x) => x.done_at).length : 0));
     this._put("head", this._head(st.state, a, next));
-    this._put("bar", active ? `<div class="bar"><i style="width:${(100 * a.plan.filter((s) => s.done_at).length) / a.plan.length}%"></i></div>` : "");
+    this._put("bar", '<div class="bar"></div>');
     if (this._config.compact) {
       this._put("tabs", "");
       const cta = this._cta(st.state, a, next);
@@ -383,15 +379,16 @@ class PatePizzaCard extends HTMLElement {
   }
 
   _head(state, a, next) {
-    const name = `<div class="rec">${esc(a.recipe.name)}</div>`;
+    const text = (title, sub, cls = "") => `<div class="big">${title}</div><div class="sub${cls}">${sub}</div>`;
     if (state === "aucune") {
       const w = when(a.bake_at);
-      return `${name}<div class="big">${num(this._recipe().balls)} pâtons de ${num(this._recipe().ball_weight)} g</div><div>Cuisson ${w.label} à ${w.time}</div>`;
+      const { balls, ball_weight: weight } = this._recipe();
+      return text(`${num(balls)} pâton${balls > 1 ? "s" : ""} de ${num(weight)} g`, `${esc(a.recipe.name)}, cuisson ${w.label} à ${w.time}`);
     }
-    if (!next) return `${name}<div class="big">Alors, cette pizza ?</div><div>Note-la pour t'en souvenir.</div>`;
+    if (!next) return text("Alors, cette pizza ?", "Note-la pour t'en souvenir");
     const w = when(next.at);
     const g = gap(next.at);
-    return `${name}<div class="big">${esc(next.name)}</div><div${g.startsWith("en retard") ? ' class="late"' : ""}>${cap(g)}</div><div class="rec">${cap(w.label)} à ${w.time}</div>`;
+    return text(esc(next.name), `${cap(g)}, ${w.label} à ${w.time}`, g.startsWith("en retard") ? " late" : "");
   }
 
   _cta(state, a, next) {
@@ -448,7 +445,7 @@ class PatePizzaCard extends HTMLElement {
 
   _recette(a, state, active, next) {
     const q = a.quantities;
-    const total = `<p class="note">Total : farine ${grams(q.flour)}, eau ${grams(q.water)}. Calculé pour une cuisine à ${num(a.room_temp)} °C${a.friction.measured ? `, avec ${num(a.friction.value)} °C d'échauffement mesuré` : ""}.</p>`;
+    const total = `<p class="note">${active ? `${esc(a.recipe.name)}. ` : ""}Total : farine ${grams(q.flour)}, eau ${grams(q.water)}. Calculé pour une cuisine à ${num(a.room_temp)} °C${a.friction.measured ? `, avec ${num(a.friction.value)} °C d'échauffement mesuré` : ""}.</p>`;
     const warm = a.water_temps.too_warm ? '<p class="warn">Même avec de l\'eau glacée, la pâte finira trop chaude : passe farine et préferment 30 min au frigo avant de pétrir.</p>' : "";
     const range = !active && a.recipe.point_h > 0 && (a.room_temp < 19 || a.room_temp > 24) ? `<p class="warn">Ta cuisine est à ${num(a.room_temp)} °C : cette recette demande 19 à 24 °C pour la levée. Trouve un endroit plus ${a.room_temp < 19 ? "chaud" : "frais"}.</p>` : "";
     if (active) return this._alerts(a) + this._ingredients(a) + total + warm + this._timerPanel(a, next) + (next ? this._cta(state, a, next) : this._rate(a));

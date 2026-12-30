@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 1.1.0
+
+- Bannière mini, comme sur la carte Alarme : le dessin de l'étape au centre d'un anneau, avec un segment par étape.
+
 ## 1.0.0
 
 - Recettes « Direct 24h à TC », « Direct 6 à 8h à TA » et « Biga 35% 48h », modifiables et enregistrables ; méthodes biga, poolish et direct.
