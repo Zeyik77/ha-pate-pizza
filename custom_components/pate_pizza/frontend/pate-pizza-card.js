@@ -1,5 +1,5 @@
 /* Carte Pâte à pizza, servie par l'intégration pate_pizza. */
-const VERSION = "1.1.1";
+const VERSION = "1.0.0";
 const DOMAIN = "pate_pizza";
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v, d = 1) => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: d });
