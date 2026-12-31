@@ -214,7 +214,7 @@ def _hours(value: float) -> str:
     minutes = round(value * 60)
     if minutes < 60:
         return f"{minutes} min"
-    return f"{minutes // 60}h" + (f"{minutes % 60:02d}" if minutes % 60 else "")
+    return f"{minutes // 60}:{minutes % 60:02d}"
 
 
 def build_plan(
