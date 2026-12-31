@@ -73,7 +73,7 @@ METHOD_DEFAULTS: dict[str, dict[str, Any]] = {
 }
 CUSTOM_NAMES = {BIGA: "Biga personnalisée", POOLISH: "Poolish personnalisé", DIRECT: "Direct personnalisé"}
 
-# Levure fraîche (% de la farine) selon la température ambiante, pour 6 à 8 h.
+# Levure fraîche (% de la farine) selon la température ambiante, pour 6 à 8h.
 YEAST_BY_TEMP = [(15, 0.394), (20, 0.293), (25, 0.234)]
 FRIDGE_TEMP = 4
 BASE_TEMP = 60  # eau = 60 - farine - air - échauffement du pétrin
@@ -214,7 +214,7 @@ def _hours(value: float) -> str:
     minutes = round(value * 60)
     if minutes < 60:
         return f"{minutes} min"
-    return f"{minutes // 60} h" + (f" {minutes % 60:02d}" if minutes % 60 else "")
+    return f"{minutes // 60}h" + (f"{minutes % 60:02d}" if minutes % 60 else "")
 
 
 def build_plan(

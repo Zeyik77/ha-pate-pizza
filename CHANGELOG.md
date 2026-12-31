@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 1.0.1
+
+- Heures au format « 19:30 », durées sans espace : « 2h30 ».
+
 ## 1.0.0
 
 - Recettes « Direct 24h à TC », « Direct 6 à 8h à TA » et « Biga 35% 48h », modifiables et enregistrables ; méthodes biga, poolish et direct.

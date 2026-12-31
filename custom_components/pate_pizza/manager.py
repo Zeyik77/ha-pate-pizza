@@ -234,7 +234,7 @@ class PizzaManager:
         return step["key"] if (step := self.next_step) else "a_noter"
 
     def earliest_dinner(self) -> datetime:
-        """Le premier 19 h 30 qui laisse le temps de tout faire."""
+        """Le premier 19h30 qui laisse le temps de tout faire."""
         ready = dt_util.now() + timedelta(hours=dough.total_hours(self.recipe))
         dinner = ready.replace(hour=19, minute=30, second=0, microsecond=0)
         return dinner if dinner >= ready else dinner + timedelta(days=1)

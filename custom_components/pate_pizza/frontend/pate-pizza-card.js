@@ -1,5 +1,5 @@
 /* Carte Pâte à pizza, servie par l'intégration pate_pizza. */
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 const DOMAIN = "pate_pizza";
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v, d = 1) => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: d });
@@ -42,10 +42,10 @@ function gap(iso) {
   const min = Math.round((new Date(iso) - Date.now()) / 6e4);
   const a = Math.abs(min);
   const h = Math.floor(a / 60);
-  const txt = a < 60 ? `${a} min` : h < 48 ? `${h} h${a % 60 && h < 10 ? ` ${String(a % 60).padStart(2, "0")}` : ""}` : `${Math.floor(h / 24)} j${h % 24 ? ` ${h % 24} h` : ""}`;
+  const txt = a < 60 ? `${a} min` : h < 48 ? `${h}h${a % 60 && h < 10 ? `${String(a % 60).padStart(2, "0")}` : ""}` : `${Math.floor(h / 24)} j${h % 24 ? ` ${h % 24}h` : ""}`;
   return min > 0 ? `dans ${txt}` : a < 2 ? "maintenant" : `en retard de ${txt}`;
 }
-const span = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${String(min % 60).padStart(2, "0")}` : ""}`);
+const span = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)}h${min % 60 ? `${String(min % 60).padStart(2, "0")}` : ""}`);
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const CRITERIA = { crumb: "Alvéolage", handling: "Tenue de la pâte", taste: "Goût" };
 const isNight = (iso) => { const h = new Date(iso).getHours(); return h >= 23 || h < 7; };
@@ -414,7 +414,7 @@ class PatePizzaCard extends HTMLElement {
   _alerts(a) {
     const d = a.delay;
     const late = !d ? "" : `<div class="panel" role="status"><p><b>${span(d.minutes)} de retard.</b> Sans rien changer, la levée en cours sera raccourcie d'autant.</p>
-      ${d.cold ? `<button class="cta" data-do="adjust" data-arg="frigo">Raccourcir le frigo (${num(d.cold_h)} h → ${span(Math.round(d.cold_h * 60 - d.minutes))})</button>` : ""}
+      ${d.cold ? `<button class="cta" data-do="adjust" data-arg="frigo">Raccourcir le frigo (${num(d.cold_h)}h → ${span(Math.round(d.cold_h * 60 - d.minutes))})</button>` : ""}
       <button class="${d.cold ? "ghost" : "cta"}" data-do="adjust" data-arg="repas">Décaler le repas à ${when(new Date(+new Date(a.bake_at) + d.minutes * 6e4)).time}</button>
       <button class="ghost" data-do="adjust" data-arg="garder">Garder l'horaire</button></div>`;
     const k = a.knead;
@@ -467,8 +467,8 @@ class PatePizzaCard extends HTMLElement {
     const direct = this._recipe().method === "directe";
     return `${this._alerts(a)}<label class="field"><span>Cuisson</span><input class="txt" style="width:auto" type="datetime-local" id="bake" value="${local}"></label>
       ${lateStart ? `<p class="warn">Trop court : il aurait fallu commencer ${gap(a.plan[0].at).replace("en retard de", "il y a")}. Décale la cuisson ou raccourcis les durées.</p>` : ""}
-      ${night.length ? `<p class="warn">🌙 ${night.length > 1 ? "Des étapes tombent" : `« ${esc(night[0].name)} » tombe`} entre 23 h et 7 h.${active ? "" : " Joue sur les durées ci-dessous."}</p>` : ""}
-      ${active ? "" : '<button class="ghost" data-do="set_bake_time">Premier dîner possible (19 h 30)</button>'}
+      ${night.length ? `<p class="warn">🌙 ${night.length > 1 ? "Des étapes tombent" : `« ${esc(night[0].name)} » tombe`} entre 23:00 et 07:00.${active ? "" : " Joue sur les durées ci-dessous."}</p>` : ""}
+      ${active ? "" : '<button class="ghost" data-do="set_bake_time">Premier dîner possible (19:30)</button>'}
       <ol>${a.plan.map((s) => { const w = when(s.done_at ?? s.at); return `<li class="${s.done_at ? "done" : s === next ? "now" : ""}"><time datetime="${s.at}"><b>${w.time}</b><small>${w.label}</small></time><span class="dot"></span><div><b>${esc(s.name)}</b>${isNight(s.at) && !s.done_at ? " 🌙" : ""}${s.done_at ? "<p>Fait</p>" : active && s !== next ? "" : `<p>${esc(s.text)}</p>`}</div></li>`; }).join("")}</ol>
       ${active ? "" : `<details data-open="times"${this._open.times ?? night.length ? " open" : ""}><summary>Durées</summary>${Object.entries(TIMES).filter(([k, x]) => !direct || x[3] || this._recipe()[k] > 0).map(([k, x]) => this._stepper(k, x, a)).join("")}</details>`}
       ${active ? this._timerPanel(a, next) : ""}
@@ -500,7 +500,7 @@ class PatePizzaCard extends HTMLElement {
     if (!a.journal.length) return `${rate}<p class="note">Tes fournées notées apparaîtront ici, avec leur recette complète pour comparer et recommencer.</p>`;
     return rate + a.journal.map((j) => {
       const r = j.recipe;
-      const parts = [METHODS[r.method] + (r.method === "directe" ? "" : ` ${num(r.pref_pct)} % (à ${num(r.pref_hydration)} %)`), `hydratation ${num(r.hydration)} %`, `sel ${num(r.salt)} %`, r.oil ? `huile ${num(r.oil)} %` : "", r.pref_cold_h ? `préferment au frigo ${num(r.pref_cold_h)} h` : "", r.point_h ? `pointage ${num(r.point_h, 2)} h` : "", r.bulk_h ? `masse au frigo ${num(r.bulk_h)} h` : "", r.ball_cold_h ? `pâtons au frigo ${num(r.ball_cold_h)} h` : "", `apprêt ${num(r.proof_h)} h`].filter(Boolean);
+      const parts = [METHODS[r.method] + (r.method === "directe" ? "" : ` ${num(r.pref_pct)} % (à ${num(r.pref_hydration)} %)`), `hydratation ${num(r.hydration)} %`, `sel ${num(r.salt)} %`, r.oil ? `huile ${num(r.oil)} %` : "", r.pref_cold_h ? `préferment au frigo ${num(r.pref_cold_h)}h` : "", r.point_h ? `pointage ${num(r.point_h, 2)}h` : "", r.bulk_h ? `masse au frigo ${num(r.bulk_h)}h` : "", r.ball_cold_h ? `pâtons au frigo ${num(r.ball_cold_h)}h` : "", `apprêt ${num(r.proof_h)}h`].filter(Boolean);
       const marks = Object.entries(CRITERIA).filter(([k]) => j[k]).map(([k, l], i) => `${i ? l.toLowerCase() : l} ${j[k]}/5`);
       const facts = [j.flour ? esc(j.flour) : "", j.dough_temp ? `pâte à ${num(j.dough_temp)} °C` : "", j.bake_seconds ? `cuisson ${num(j.bake_seconds)} s` : ""].filter(Boolean);
       return `<div class="log"><header><span>${new Date(j.date).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</span><span class="sc" role="img" aria-label="${j.rating} sur 5">${"★".repeat(j.rating)}${"☆".repeat(5 - j.rating)}</span></header>
