@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 1.0.3
+
+- Le minuteur s'affiche dès son lancement, même après avoir changé sa durée, et continue de défiler quand on revient sur la page.
+
 ## 1.0.2
 
 - La température de pâte, le retard rattrapé et le journal s'affichent tout de suite, sans recharger la page.

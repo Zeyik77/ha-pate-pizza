@@ -1,5 +1,5 @@
 /* Carte Pâte à pizza, servie par l'intégration pate_pizza. */
-const VERSION = "1.0.2";
+const VERSION = "1.0.3";
 const DOMAIN = "pate_pizza";
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v, d = 1) => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: d });
@@ -162,6 +162,8 @@ class PatePizzaCard extends HTMLElement {
 
   connectedCallback() {
     this._tick = setInterval(() => this._render(), 30000);
+    this._pressing = false;
+    if (this._state) this._render(); // retour sur la page : relance aussi le minuteur
     if (this._bound) return;
     this._bound = true;
     const root = this.shadowRoot;
@@ -289,6 +291,8 @@ class PatePizzaCard extends HTMLElement {
     this._pressing = false;
     const b = e.target.closest("[data-do]");
     if (!b) return;
+    // Sur iPhone, toucher un bouton laisse le curseur dans le champ, ce qui bloquerait la mise à jour.
+    this.shadowRoot.activeElement?.matches("input,textarea,select") && this.shadowRoot.activeElement.blur();
     const { do: act, arg, key } = b.dataset;
     if (["cancel", "delete_journal", "delete_recipe", "reset_friction"].includes(act) && this._confirm !== act + (arg || "")) {
       this._confirm = act + (arg || "");
