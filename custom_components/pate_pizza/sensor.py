@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -92,7 +93,9 @@ class StageSensor(PizzaEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         m = self.manager
-        return {
+        # Copie : Home Assistant compare à l'état précédent et n'envoie que les différences à la carte.
+        # Un objet partagé, modifié sur place, lui paraîtrait inchangé.
+        return deepcopy({
             "integration": DOMAIN,
             "recipe": m.active_recipe,
             "quantities": m.quantities,
@@ -116,4 +119,4 @@ class StageSensor(PizzaEntity, SensorEntity):
             "timers": m.timers,
             "countdown": m.countdown,
             "photos": "image_upload" in m.hass.data,
-        }
+        })

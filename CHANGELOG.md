@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 1.0.2
+
+- La température de pâte, le retard rattrapé et le journal s'affichent tout de suite, sans recharger la page.
+- Un toucher sur un bouton n'est plus perdu quand la carte se met à jour au même moment.
+
 ## 1.0.1
 
 - Durées écrites comme les heures, avec deux-points : « 1:30 » au lieu de « 1h30 ».

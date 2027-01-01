@@ -1,5 +1,5 @@
 /* Carte Pâte à pizza, servie par l'intégration pate_pizza. */
-const VERSION = "1.0.1";
+const VERSION = "1.0.2";
 const DOMAIN = "pate_pizza";
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v, d = 1) => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: d });
@@ -169,6 +169,14 @@ class PatePizzaCard extends HTMLElement {
     root.addEventListener("change", (e) => this._change(e));
     root.addEventListener("input", (e) => { if (e.target.dataset.draft) this._draft[e.target.dataset.draft] = e.target.value; });
     root.addEventListener("focusout", () => setTimeout(() => this._render(), 0));
+    // Redessiner entre l'appui et le relâchement remplacerait le bouton, et le toucher serait perdu.
+    const release = () => {
+      clearTimeout(this._release);
+      this._release = setTimeout(() => { this._pressing = false; this._render(); }, 400);
+    };
+    root.addEventListener("pointerdown", () => { clearTimeout(this._release); this._pressing = true; });
+    // Sur la fenêtre : le doigt ou la souris peut être relâché hors de la carte.
+    for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, () => { if (this._pressing) release(); }, true);
     root.addEventListener("toggle", (e) => { if (e.target.dataset?.open) this._open[e.target.dataset.open] = e.target.open; }, true);
   }
 
@@ -278,6 +286,7 @@ class PatePizzaCard extends HTMLElement {
   }
 
   async _click(e) {
+    this._pressing = false;
     const b = e.target.closest("[data-do]");
     if (!b) return;
     const { do: act, arg, key } = b.dataset;
@@ -336,7 +345,7 @@ class PatePizzaCard extends HTMLElement {
   }
 
   _render() {
-    if (!this._config || !this._hass) return;
+    if (!this._config || !this._hass || this._pressing) return;
     const root = this.shadowRoot;
     if (!root.getElementById("body")) {
       root.innerHTML = `<style>${CSS}</style><ha-card><div class="hero"><div class="head" id="head"></div><svg viewBox="0 0 120 64" aria-hidden="true" id="scene"></svg></div><div id="bar"></div><div id="tabs"></div><div class="body" id="body"></div></ha-card>`;

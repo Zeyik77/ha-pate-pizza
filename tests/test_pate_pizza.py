@@ -356,3 +356,36 @@ async def test_photo(hass, entry, hass_client):
     await call(hass, "delete_journal", id=entry.runtime_data.journal[0]["id"])
     await hass.async_block_till_done()
     assert (await client.get(f"/api/image/serve/{photo}/512x512")).status == 404
+
+
+async def test_card_receives_changes(hass, entry, hass_ws_client, freezer):
+    """La carte ne reçoit que les différences : chaque changement doit donc y figurer."""
+    await async_setup_component(hass, "websocket_api", {})
+    ws = await hass_ws_client(hass)
+    await ws.send_json({"id": 1, "type": "subscribe_entities", "entity_ids": [S]})
+    await ws.receive_json()
+    seen = dict((await ws.receive_json())["event"]["a"][S]["a"])
+
+    async def act(name, **data):
+        await call(hass, name, **data)
+        await ws.send_json({"id": act.n, "type": "ping"})
+        while (msg := await ws.receive_json())["type"] != "pong":
+            diff = msg["event"]["c"][S]
+            seen.update(diff.get("+", {}).get("a", {}))
+            for key in diff.get("-", {}).get("a", []):
+                seen.pop(key)
+        act.n += 1
+        real = json.loads(json.dumps(dict(hass.states.get(S).attributes), default=str))
+        for key, value in real.items():
+            assert seen[key] == value, (name, key)
+
+    act.n = 2
+    await act("start")
+    freezer.move_to(entry.runtime_data.plan[0]["at"] + timedelta(hours=2))
+    await act("step_done")
+    await act("adjust", mode="frigo")
+    await act("set_dough_temp", temperature=25)
+    await act("timer_start", timer="petrissage", seconds=480)
+    await act("step_done")
+    await act("finish", rating=4)
+    await act("delete_journal", id=entry.runtime_data.journal[0]["id"])
